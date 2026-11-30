@@ -949,56 +949,63 @@ def _derive_meal_levels(total: dict, entry: dict | None) -> tuple[int, int, int]
 
 # 宿舍做饭条件：只影响宿舍餐推荐，不影响普通记录。
 DORM_REGIONS = {
-    "全国": 1.0,
-    "北京": 1.28,
-    "上海": 1.3,
-    "广州": 1.18,
-    "深圳": 1.22,
-    "杭州": 1.12,
-    "南京": 1.1,
-    "苏州": 1.12,
-    "宁波": 1.08,
-    "无锡": 1.05,
-    "温州": 1.02,
-    "金华": 0.98,
-    "天津": 1.1,
-    "石家庄": 0.92,
-    "太原": 0.9,
-    "呼和浩特": 0.92,
-    "唐山": 0.9,
-    "沈阳": 0.85,
-    "大连": 1.05,
-    "长春": 0.88,
-    "哈尔滨": 0.88,
-    "成都": 0.92,
-    "重庆": 0.9,
-    "武汉": 0.95,
-    "长沙": 0.92,
-    "郑州": 0.9,
-    "洛阳": 0.9,
-    "西安": 0.86,
-    "兰州": 0.82,
+    "全国": 0.9,
+    "一线城市": 1.32,
+    "新一线城市": 1.08,
+    "二线城市": 0.96,
+    "三线城市": 0.86,
+    "四线及以下": 0.78,
+    "县城/乡镇": 0.72,
+    "学校郊区/乡镇": 0.74,
+    "北京": 1.38,
+    "上海": 1.4,
+    "广州": 1.26,
+    "深圳": 1.33,
+    "杭州": 1.2,
+    "南京": 1.16,
+    "苏州": 1.18,
+    "宁波": 1.14,
+    "无锡": 1.1,
+    "温州": 1.06,
+    "金华": 1.02,
+    "天津": 1.12,
+    "石家庄": 0.94,
+    "太原": 0.92,
+    "呼和浩特": 0.94,
+    "唐山": 0.92,
+    "沈阳": 0.88,
+    "大连": 1.08,
+    "长春": 0.9,
+    "哈尔滨": 0.9,
+    "成都": 1.02,
+    "重庆": 1.0,
+    "武汉": 1.04,
+    "长沙": 1.0,
+    "郑州": 0.96,
+    "洛阳": 0.92,
+    "西安": 0.96,
+    "兰州": 0.86,
     "西宁": 0.9,
     "银川": 0.88,
     "乌鲁木齐": 0.95,
-    "合肥": 0.95,
-    "福州": 1.02,
-    "厦门": 1.1,
-    "南昌": 0.92,
-    "济南": 0.98,
-    "青岛": 1.02,
-    "南宁": 0.95,
-    "海口": 1.08,
-    "贵阳": 0.92,
-    "昆明": 0.92,
+    "合肥": 1.0,
+    "福州": 1.08,
+    "厦门": 1.16,
+    "南昌": 0.94,
+    "济南": 1.0,
+    "青岛": 1.08,
+    "南宁": 0.98,
+    "海口": 1.1,
+    "贵阳": 0.94,
+    "昆明": 0.96,
     "拉萨": 1.05,
-    "珠海": 1.15,
-    "佛山": 1.05,
-    "东莞": 1.05,
-    "惠州": 0.95,
-    "泉州": 0.98,
-    "烟台": 0.95,
-    "徐州": 0.92,
+    "珠海": 1.18,
+    "佛山": 1.08,
+    "东莞": 1.08,
+    "惠州": 0.98,
+    "泉州": 1.0,
+    "烟台": 0.98,
+    "徐州": 0.94,
     "香港": 1.55,
     "澳门": 1.5,
 }
@@ -2806,6 +2813,31 @@ def init_db() -> None:
             conn.execute(
                 "ALTER TABLE dorm_profiles ADD COLUMN region TEXT NOT NULL DEFAULT '全国'"
             )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS communities (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                school TEXT NOT NULL,
+                description TEXT,
+                created_by TEXT NOT NULL DEFAULT 'default',
+                created_at TEXT NOT NULL,
+                UNIQUE (school, name)
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS community_members (
+                community_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                joined_at TEXT NOT NULL,
+                PRIMARY KEY (community_id, user_id)
+            )
+            """
+        )
 
         conn.execute(
             """
@@ -5413,6 +5445,17 @@ class DormSuggestRequest(BaseModel):
     cuisine: str = "chinese"
 
 
+class CommunityCreateRequest(BaseModel):
+    user_id: str = "default"
+    name: str
+    school: str
+    description: str | None = None
+
+
+class CommunityMemberRequest(BaseModel):
+    user_id: str = "default"
+
+
 class DormCustomRecipeRequest(BaseModel):
     user_id: str = "default"
     name: str
@@ -6518,6 +6561,185 @@ def dorm_suggest(request: DormSuggestRequest) -> dict:
         "budget": round(budget, 2),
         "recipe": generated,
     }
+
+
+def _community_payload(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "school": row["school"],
+        "description": row["description"] or "",
+        "member_count": int(row["member_count"] or 0),
+        "joined": bool(row["joined"]),
+        "created_at": row["created_at"],
+    }
+
+
+COMMUNITY_SELECT = """
+    SELECT c.id, c.name, c.school, c.description, c.created_at,
+           (SELECT COUNT(*) FROM community_members m
+            WHERE m.community_id = c.id) AS member_count,
+           EXISTS(SELECT 1 FROM community_members me
+                  WHERE me.community_id = c.id AND me.user_id = ?) AS joined
+    FROM communities c
+"""
+
+
+def _get_community(conn: sqlite3.Connection, community_id: int, user_id: str):
+    return conn.execute(
+        COMMUNITY_SELECT + " WHERE c.id = ?",
+        (user_id, community_id),
+    ).fetchone()
+
+
+@app.get("/api/communities")
+def list_communities(user_id: str = "default", query: str = "") -> dict:
+    """搜索学校社群；不带 query 时返回人最多的社群。"""
+    user_id = (user_id or "default").strip() or "default"
+    keyword = (query or "").strip()[:60]
+    like = f"%{keyword}%"
+    try:
+        with closing(connect_db()) as conn:
+            if keyword:
+                rows = conn.execute(
+                    COMMUNITY_SELECT
+                    + """
+                    WHERE c.name LIKE ? OR c.school LIKE ? OR c.description LIKE ?
+                    ORDER BY member_count DESC, c.id DESC
+                    LIMIT 30
+                    """,
+                    (user_id, like, like, like),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    COMMUNITY_SELECT
+                    + " ORDER BY member_count DESC, c.id DESC LIMIT 30",
+                    (user_id,),
+                ).fetchall()
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"读取社群失败: {exc}")
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "query": keyword,
+        "communities": [_community_payload(row) for row in rows],
+    }
+
+
+@app.get("/api/communities/mine")
+def my_communities(user_id: str = "default") -> dict:
+    """我加入的学校社群。"""
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn:
+            rows = conn.execute(
+                COMMUNITY_SELECT
+                + """
+                JOIN community_members mine ON mine.community_id = c.id
+                WHERE mine.user_id = ?
+                ORDER BY mine.joined_at DESC
+                """,
+                (user_id, user_id),
+            ).fetchall()
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"读取我的社群失败: {exc}")
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "communities": [_community_payload(row) for row in rows],
+    }
+
+
+@app.post("/api/communities")
+def create_community(request: CommunityCreateRequest) -> dict:
+    """创建学校社群，创建者自动加入。"""
+    user_id = (request.user_id or "default").strip() or "default"
+    name = (request.name or "").strip()
+    school = (request.school or "").strip()
+    description = (request.description or "").strip() or None
+    if not name or not school:
+        raise HTTPException(status_code=400, detail="社群名称和学校/校区都要填")
+    if len(name) > 40 or len(school) > 40:
+        raise HTTPException(status_code=400, detail="社群名称和学校最多 40 个字")
+    if description and len(description) > 200:
+        raise HTTPException(status_code=400, detail="简介最多 200 个字")
+    created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with closing(connect_db()) as conn, conn:
+            exists = conn.execute(
+                "SELECT id FROM communities WHERE school = ? AND name = ?",
+                (school, name),
+            ).fetchone()
+            if exists:
+                raise HTTPException(status_code=409, detail="这个学校已经有同名社群了")
+            cursor = conn.execute(
+                """
+                INSERT INTO communities
+                    (name, school, description, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (name, school, description, user_id, created_at),
+            )
+            community_id = cursor.lastrowid
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO community_members
+                    (community_id, user_id, joined_at)
+                VALUES (?, ?, ?)
+                """,
+                (community_id, user_id, created_at),
+            )
+            row = _get_community(conn, community_id, user_id)
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"创建社群失败: {exc}")
+    return {"status": "ok", "community": _community_payload(row)}
+
+
+@app.post("/api/communities/{community_id}/join")
+def join_community(community_id: int, request: CommunityMemberRequest) -> dict:
+    user_id = (request.user_id or "default").strip() or "default"
+    joined_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with closing(connect_db()) as conn, conn:
+            row = _get_community(conn, community_id, user_id)
+            if not row:
+                raise HTTPException(status_code=404, detail="社群不存在")
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO community_members
+                    (community_id, user_id, joined_at)
+                VALUES (?, ?, ?)
+                """,
+                (community_id, user_id, joined_at),
+            )
+            row = _get_community(conn, community_id, user_id)
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"加入社群失败: {exc}")
+    return {"status": "ok", "community": _community_payload(row)}
+
+
+@app.post("/api/communities/{community_id}/leave")
+def leave_community(community_id: int, request: CommunityMemberRequest) -> dict:
+    user_id = (request.user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn, conn:
+            row = _get_community(conn, community_id, user_id)
+            if not row:
+                raise HTTPException(status_code=404, detail="社群不存在")
+            conn.execute(
+                "DELETE FROM community_members WHERE community_id = ? AND user_id = ?",
+                (community_id, user_id),
+            )
+            row = _get_community(conn, community_id, user_id)
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"退出社群失败: {exc}")
+    return {"status": "ok", "community": _community_payload(row)}
 
 
 @app.get("/api/dorm-profile")

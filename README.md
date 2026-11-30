@@ -70,6 +70,41 @@ DOULV_UPLOAD_DIR=/var/data/uploads
 
 SQLite 适合单实例；不要同时开多个实例写同一个 SQLite。需要横向扩容时，应改用 Postgres + 对象存储。
 
+### 免费或低成本后端怎么选
+
+没有永远免费的午餐，免费额度也会变；按「要不要长期保存数据」选：
+
+#### 方案 A：Oracle Cloud Always Free + Docker（推荐，真正免费且持久）
+
+Oracle Cloud 的 Always Free ARM 实例可以长期跑 Docker，带持久磁盘，适合 SQLite + uploads。
+
+```bash
+git clone https://github.com/12ti278/doulv-app.git
+cd doulv-app
+docker compose up -d --build
+```
+
+- 数据会落在 `./data`，重新部署不会丢。
+- 默认端口 8000；需要在云安全组放行 8000，或用 Caddy/Nginx 反代到 443。
+- 做成 PWA / App 需要 HTTPS；可以绑定域名 + Caddy，或用 Cloudflare Tunnel。
+- 免费实例配置和可用区以 Oracle 当前政策为准，注册通常需要信用卡验证。
+
+#### 方案 B：Render 免费实例（适合演示，不适合长期存数据）
+
+- 免费实例会休眠，重新部署会清空 SQLite 和 `uploads/`。
+- 只适合给朋友看界面、测聊天；正式使用请用 `render.yaml` 的 starter + disk，或改用方案 A。
+- 想免费又持久，可以把数据库换成外部 Postgres（Supabase/Neon 免费层），照片放 Cloudinary/S3；但需要改代码。
+
+#### 方案 C：Railway / Hugging Face Spaces / Koyeb
+
+- Railway 有试用额度，Volume 和长期运行按当前套餐计费。
+- Hugging Face Spaces 免费 Docker Space 适合演示，存储通常是临时的。
+- Koyeb 免费层适合轻量演示，持久卷和休眠策略以官网为准。
+
+#### 方案 D：自己的电脑 + Cloudflare Tunnel
+
+适合个人使用：电脑上 `docker compose up -d`，再用 Cloudflare Tunnel 暴露 HTTPS 地址，手机就能安装 PWA。缺点是电脑要一直开着。
+
 ### GitHub Pages 的限制
 
 GitHub Pages 只能托管静态文件，不能运行 FastAPI。前端在 `static/`，但聊天、数据库和 API 仍需要一个 Python 运行环境（Render / Railway / Fly.io / 自己的服务器）。

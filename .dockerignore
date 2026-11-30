@@ -1,0 +1,11 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+agent_test.db
+uploads
+data
+.env
+README.md
