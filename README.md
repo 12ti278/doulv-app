@@ -109,6 +109,16 @@ docker compose up -d --build
 
 GitHub Pages 只能托管静态文件，不能运行 FastAPI。前端在 `static/`，但聊天、数据库和 API 仍需要一个 Python 运行环境（Render / Railway / Fly.io / 自己的服务器）。
 
+## 安装成 App
+
+部署到 HTTPS 域名后：
+
+- iPhone：Safari 打开 → 分享 → 添加到主屏幕
+- Android：Chrome 打开 → 菜单 → 安装应用 / 添加到主屏幕
+- 电脑：Chrome/Edge 地址栏右侧安装图标
+
+PWA 需要 HTTPS；本地 `http://127.0.0.1` 也可以调试，但手机通过局域网 HTTP 访问时不能安装。
+
 ## 数据与安全
 
 - 每个用户的餐食、预算、手记、运动、照片、宿舍条件独立存储。
