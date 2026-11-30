@@ -5620,6 +5620,7 @@
 
       <div class="quick-bar" id="quick-bar" aria-label="快捷指令">
         <button type="button" class="quick-chip" id="manual-chip" data-action="manual">手动记一餐</button>
+        <button type="button" class="quick-chip" id="saving-chip" data-action="saving">省钱建议</button>
         <button type="button" class="quick-chip" id="science-chip" data-action="science">每日科普</button>
         <button type="button" class="quick-chip" data-message="查余额">查余额</button>
         <button type="button" class="quick-chip" data-message="看周报">看周报</button>
@@ -13417,6 +13418,129 @@
         }
       });
 
+      async function showSavingTips() {
+        const bubble = appendMessage("我算一下今天怎么省…", "assistant");
+        const fetchSavingJson = async (path) => {
+          const controller = new AbortController();
+          const timer = window.setTimeout(() => controller.abort(), 6000);
+          try {
+            const response = await fetch(path, {
+              headers: { Accept: "application/json" },
+              signal: controller.signal,
+            });
+            return response.ok ? await response.json() : null;
+          } catch (_) {
+            return null;
+          } finally {
+            window.clearTimeout(timer);
+          }
+        };
+
+        let status = latestStatus || {};
+        let dormData = null;
+        let trendData = null;
+        try {
+          const [freshStatus, trends, dorm] = await Promise.all([
+            fetchSavingJson(`/api/status?user_id=${encodeURIComponent(currentUserId)}`),
+            fetchSavingJson(`/api/trends?user_id=${encodeURIComponent(currentUserId)}`),
+            fetchSavingJson(`/api/dorm-meals?user_id=${encodeURIComponent(currentUserId)}`),
+          ]);
+          if (freshStatus) status = freshStatus;
+          trendData = trends;
+          dormData = dorm;
+        } catch (_) {
+          // 离线时用缓存。
+        }
+
+        try {
+          const budget = Number(status.daily_food_budget) || 0;
+          const spent = Number(status.today_spent_yuan) || 0;
+          const remaining = Number(status.daily_food_budget_remaining);
+          const lines = [];
+          if (budget > 0) {
+            if (Number.isFinite(remaining) && remaining >= 0) {
+              lines.push(
+                `今天预算 ¥${budget.toFixed(0)}，已花 ¥${spent.toFixed(1)}，还剩 ¥${remaining.toFixed(1)}。`
+              );
+            } else if (Number.isFinite(remaining)) {
+              lines.push(
+                `今天已超预算 ¥${Math.abs(remaining).toFixed(1)}，下一餐优先食堂或宿舍餐。`
+              );
+            }
+          }
+
+          const loggedDays =
+            trendData && Array.isArray(trendData.daily)
+              ? trendData.daily.filter((day) => Number(day.meal_count) > 0).length
+              : 0;
+          const averageSpend =
+            trendData &&
+            trendData.averages &&
+            Number(trendData.averages.spend_yuan_per_logged_day);
+          if (
+            loggedDays >= 2 &&
+            budget > 0 &&
+            Number.isFinite(averageSpend) &&
+            averageSpend > 0
+          ) {
+            const diff = budget - averageSpend;
+            lines.push(
+              `本周有记录的日子日均 ¥${averageSpend.toFixed(1)}，比预算${
+                diff >= 0 ? "省" : "超"
+              } ¥${Math.abs(diff).toFixed(1)}/天。`
+            );
+          }
+
+          const recipes = (dormData && dormData.recipes) || [];
+          if (recipes.length) {
+            const byValue = [...recipes].sort((a, b) => {
+              const aValue =
+                (Number(a.protein_g) || 0) /
+                Math.max(Number(a.cost_yuan) || 1, 1);
+              const bValue =
+                (Number(b.protein_g) || 0) /
+                Math.max(Number(b.cost_yuan) || 1, 1);
+              return bValue - aValue;
+            });
+            const best = byValue[0];
+            if (best) {
+              lines.push(
+                `每元蛋白最高：${best.name}，¥${Number(best.cost_yuan).toFixed(1)}，蛋白 ${best.protein_g}g。`
+              );
+            }
+            if (Number.isFinite(remaining) && remaining > 0) {
+              const affordable = recipes
+                .filter((item) => Number(item.cost_yuan) <= remaining + 0.01)
+                .sort(
+                  (a, b) =>
+                    (Number(a.cost_yuan) || 0) - (Number(b.cost_yuan) || 0)
+                )[0];
+              if (affordable) {
+                lines.push(
+                  `今天还能花 ¥${remaining.toFixed(1)}：可以看看「${affordable.name}」，约 ¥${Number(
+                    affordable.cost_yuan
+                  ).toFixed(1)}。`
+                );
+              }
+            }
+          }
+
+          if (!lines.length) {
+            lines.push("先记一餐，我才能帮你算今天还剩多少预算。");
+          }
+          lines.push(
+            "小建议：含糖饮料换无糖茶/水，点外卖前先看食堂或宿舍组合。"
+          );
+          bubble.textContent = lines.join("\n");
+          scrollMessages();
+        } catch (error) {
+          bubble.textContent = `省钱建议暂时没算出来：${
+            error.message || "稍后再试"
+          }`;
+          scrollMessages();
+        }
+      }
+
       quickButtons.forEach((button) => {
         button.addEventListener("click", () => {
           if (button.dataset.action === "science") {
@@ -13425,6 +13549,10 @@
           }
           if (button.dataset.action === "manual") {
             openManualModal();
+            return;
+          }
+          if (button.dataset.action === "saving") {
+            showSavingTips();
             return;
           }
           if (pending) return;
