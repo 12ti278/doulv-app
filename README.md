@@ -27,9 +27,59 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8000
 
 首次进入会要求填写身体档案、每日预算和宿舍条件。聊天需要在右上角钥匙按钮填写**你自己的 DeepSeek API Key**；Key 只保存在浏览器 localStorage，后端仅转发，不写入数据库。
 
-## 部署
+## 降本增效：推荐路线
 
-### Render（推荐，带持久磁盘）
+| 阶段 | 建议 | 成本 |
+| --- | --- | --- |
+| 0–50 人、内测 | 自己电脑 + Tailscale Funnel / Cloudflare Tunnel | 0 元，电脑要开着 |
+| 50–500 人 | 香港/国内轻量云 2C2G + Docker + Caddy + SQLite | 约 ¥30–80/月 |
+| 500+ 人或需要多实例 | Postgres + 对象存储 + 2 台实例 | 按量增长 |
+
+**当前阶段最推荐**：一台轻量云服务器（2C2G 足够），Docker Compose 跑一个 FastAPI 容器，Caddy 自动 HTTPS，SQLite 和照片放在挂载盘。不要一上来就上 Kubernetes、负载均衡或托管数据库。
+
+### 生产部署步骤
+
+```bash
+git clone https://github.com/12ti278/doulv-app.git
+cd doulv-app
+cp .env.prod.example .env
+# 编辑 .env，把 DOMAIN 改成你的域名
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+- `docker-compose.prod.yml` 会同时启动 FastAPI 和 Caddy。
+- Caddy 监听 80/443，自动申请 HTTPS 证书并反代到 `doulv:8000`。
+- 数据在 `./data`，重新部署不会丢。
+- 云服务器安全组只放行 22、80、443。
+
+### 每日备份
+
+```bash
+chmod +x scripts/backup.sh
+./scripts/backup.sh
+```
+
+备份会生成：
+
+```text
+backups/agent_test-YYYYMMDD-HHMMSS.db
+backups/uploads-YYYYMMDD-HHMMSS.tar.gz
+```
+
+加到 crontab：
+
+```cron
+0 3 * * * cd /opt/doulv-app && ./scripts/backup.sh >> /var/log/doulv-backup.log 2>&1
+```
+
+### 降本要点
+
+- 聊天和 AI 生成食谱才调用 DeepSeek，预算/周报/省钱建议/宿舍筛选全部本地计算。
+- 前端静态资源由 Caddy 压缩和缓存；PWA 减少重复下载。
+- 单实例 + SQLite 足够支撑早期用户；不要提前买托管数据库。
+- 域名在国内服务器需要 ICP 备案；不想备案就选香港/新加坡区域，或用 Tailscale/Cloudflare Tunnel。
+- 没有国外信用卡：优先腾讯云/阿里云/华为云轻量服务器（支付宝），或先用自己的电脑 + Tailscale Funnel。
+
 
 仓库里的 `render.yaml` 已经配置好：
 

@@ -1,0 +1,29 @@
+services:
+  doulv:
+    build: .
+    restart: unless-stopped
+    environment:
+      DOULV_DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - doulv
+
+volumes:
+  caddy_data:
+  caddy_config:

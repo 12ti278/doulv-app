@@ -6,5 +6,6 @@ venv/
 agent_test.db
 uploads/
 data/
+backups/
 .DS_Store
 *.log
