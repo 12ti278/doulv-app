@@ -4566,29 +4566,82 @@
       margin-bottom: 8px;
     }
 
-    .manual-cook-row .form-row {
-      margin-bottom: 4px;
+    .manual-cook-label {
+      margin: 0 0 7px;
+      color: var(--ink-soft);
+      font-size: 12px;
+      font-weight: 600;
     }
 
-    .manual-cook-row select {
-      width: 100%;
-      height: 43px;
-      padding: 0 10px;
+    .manual-cook-layout {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .manual-cook-visual {
+      flex: 0 0 96px;
+      width: 96px;
+      height: 96px;
+      overflow: hidden;
+      border-radius: 16px;
+      border: 1px solid rgba(var(--accent), 0.14);
+      background: rgba(var(--surface-rgb), 0.58);
+    }
+
+    .manual-cook-visual canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .manual-cook-picker {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .manual-cook-native {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .manual-cook-chips {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .manual-cook-chip {
+      min-height: 30px;
+      padding: 5px 7px;
       border: 1px solid rgba(80, 100, 86, 0.13);
-      border-radius: 12px;
-      outline: none;
-      background: rgba(255, 255, 255, 0.78);
-      color: var(--ink);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.68);
+      color: var(--muted);
       font-family: inherit;
-      font-size: 13px;
+      font-size: 10.5px;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: background 0.16s, border-color 0.16s, color 0.16s;
     }
 
-    .manual-cook-row select:disabled {
-      opacity: 0.55;
+    .manual-cook-chip.active {
+      border-color: rgba(var(--accent), 0.55);
+      background: rgba(var(--accent), 0.16);
+      color: var(--accent-deep);
+      font-weight: 700;
+    }
+
+    .manual-cook-chip:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
     }
 
     .manual-cook-hint {
-      margin: 4px 0 0;
+      margin: 6px 0 0;
       color: var(--muted);
       font-size: 10.5px;
       line-height: 1.5;
@@ -6272,16 +6325,27 @@
         <p class="manual-entry-title">填写份量</p>
 
         <div class="manual-cook-row">
-          <div class="form-row">
-            <label for="manual-cook">烹饪方式</label>
-            <select id="manual-cook">
-              <option value="original">按原菜品</option>
-              <option value="boil">水煮/清蒸</option>
-              <option value="pan">少油煎/炒</option>
-              <option value="air">空气炸/烤</option>
-              <option value="braise">红烧/重油</option>
-              <option value="deep">油炸</option>
-            </select>
+          <p class="manual-cook-label">烹饪方式</p>
+          <div class="manual-cook-layout">
+            <div class="manual-cook-visual" id="manual-cook-visual" aria-hidden="true"></div>
+            <div class="manual-cook-picker">
+              <select id="manual-cook" class="manual-cook-native" tabindex="-1" aria-hidden="true">
+                <option value="original">按原菜品</option>
+                <option value="boil">水煮/清蒸</option>
+                <option value="pan">少油煎/炒</option>
+                <option value="air">空气炸/烤</option>
+                <option value="braise">红烧/重油</option>
+                <option value="deep">油炸</option>
+              </select>
+              <div class="manual-cook-chips" id="manual-cook-chips" role="radiogroup" aria-label="烹饪方式">
+                <button type="button" class="manual-cook-chip active" data-cook="original" role="radio" aria-checked="true">按原菜品</button>
+                <button type="button" class="manual-cook-chip" data-cook="boil" role="radio" aria-checked="false">水煮/清蒸</button>
+                <button type="button" class="manual-cook-chip" data-cook="pan" role="radio" aria-checked="false">少油煎/炒</button>
+                <button type="button" class="manual-cook-chip" data-cook="air" role="radio" aria-checked="false">空气炸/烤</button>
+                <button type="button" class="manual-cook-chip" data-cook="braise" role="radio" aria-checked="false">红烧/重油</button>
+                <button type="button" class="manual-cook-chip" data-cook="deep" role="radio" aria-checked="false">油炸</button>
+              </div>
+            </div>
           </div>
           <p class="manual-cook-hint" id="manual-cook-hint">肉类、主食、蔬菜、豆制品可按实际做法调整油量。</p>
         </div>
@@ -6786,6 +6850,10 @@
       const manualPortionFill = $("manual-portion-fill");
       const manualCook = $("manual-cook");
       const manualCookHint = $("manual-cook-hint");
+      const manualCookChips = Array.from(
+        document.querySelectorAll("#manual-cook-chips .manual-cook-chip")
+      );
+      const manualCookVisualHost = $("manual-cook-visual");
 
       const journalPhotoInput = $("journal-photo-input");
       const journalPhotoPick = $("journal-photo-pick");
@@ -8213,17 +8281,185 @@
       function syncManualCookOptions(category) {
         if (!manualCook) return;
         const cookable = MANUAL_COOKABLE_CATEGORIES.has(category);
+        if (!category) {
+          manualCook.disabled = false;
+          syncManualCookButtons();
+          if (manualCookHint) {
+            manualCookHint.textContent =
+              "可以先选做法，再选食物；默认按原菜品，不额外加油。";
+          }
+          return;
+        }
         manualCook.disabled = !cookable;
         if (!cookable) manualCook.value = "original";
+        syncManualCookButtons();
         if (manualCookHint) {
-          if (!category) {
-            manualCookHint.textContent = "先选一个食物，再按实际做法调整。";
-          } else {
-            manualCookHint.textContent = cookable
-              ? "按实际做法估算额外用油；默认按原菜品，不额外加油。"
-              : "水果、饮品、零食、甜品按原数据，不额外加油。";
-          }
+          manualCookHint.textContent = cookable
+            ? "按实际做法估算额外用油；默认按原菜品，不额外加油。"
+            : "水果、饮品、零食、甜品按原数据，不额外加油。";
         }
+      }
+
+      function syncManualCookButtons() {
+        if (!manualCook) return;
+        const method = manualCook.value || "original";
+        manualCookChips.forEach((button) => {
+          const active = button.dataset.cook === method;
+          button.classList.toggle("active", active);
+          button.setAttribute("aria-checked", String(active));
+          button.disabled = Boolean(manualCook.disabled);
+        });
+        window.__doulvCookVisual?.setMethod(method);
+      }
+
+      function drawCookVisual(p, method, t) {
+        const theme = THEMES[currentTheme()] || THEMES.sage;
+        const accent = theme.accent;
+        const warm = [217, 180, 94];
+        p.clear();
+        p.noStroke();
+        p.fill(accent[0], accent[1], accent[2], 14);
+        p.circle(48, 48, 90);
+
+        const steam = (x, alphaBase) => {
+          p.noFill();
+          p.stroke(255, 255, 255, alphaBase);
+          p.strokeWeight(1.8);
+          p.strokeCap(p.ROUND);
+          for (let n = 0; n < 2; n += 1) {
+            p.beginShape();
+            for (let y = 0; y <= 28; y += 4) {
+              const x2 = x + (n === 0 ? -7 : 7) +
+                Math.sin(y * 0.22 + t * 1.7 + n) * 4;
+              p.vertex(x2, 31 - y);
+            }
+            p.endShape();
+          }
+          p.noStroke();
+        };
+
+        if (method === "original") {
+          steam(48, 45);
+          p.fill(247, 242, 229);
+          p.ellipse(48, 66, 54, 19);
+          p.fill(201, 154, 107);
+          p.ellipse(48, 61, 29, 12);
+          p.fill(accent[0], accent[1], accent[2], 220);
+          p.circle(42, 58, 11);
+          p.circle(54, 59, 9);
+        } else if (method === "boil") {
+          steam(48, 110);
+          p.fill(236, 239, 232);
+          p.rect(24, 43, 48, 29, 9);
+          p.fill(accent[0], accent[1], accent[2], 120);
+          p.rect(29, 47, 38, 8, 5);
+          p.fill(255, 255, 255, 190);
+          for (let i = 0; i < 3; i += 1) {
+            const x = 34 + i * 13;
+            const y = 56 + Math.sin(t * 2 + i) * 3;
+            p.circle(x, y, 3);
+          }
+          p.fill(201, 154, 107);
+          p.rect(22, 38, 52, 5, 3);
+          p.circle(48, 36, 5);
+        } else if (method === "pan") {
+          p.fill(70, 66, 58);
+          p.rect(58, 55, 28, 6, 3);
+          p.fill(82, 78, 70);
+          p.ellipse(42, 60, 48, 24);
+          p.fill(201, 154, 107);
+          p.ellipse(42, 56, 34, 13);
+          p.fill(accent[0], accent[1], accent[2], 220);
+          p.circle(38, 54, 9);
+          p.circle(48, 56, 7);
+          p.fill(warm[0], warm[1], warm[2], 180);
+          for (let i = 0; i < 3; i += 1) {
+            const x = 32 + i * 10;
+            const h = 5 + Math.sin(t * 4 + i) * 2;
+            p.triangle(x - 4, 80, x + 4, 80, x, 80 - h);
+          }
+        } else if (method === "air") {
+          p.fill(236, 239, 232);
+          p.rect(26, 39, 44, 35, 10);
+          p.fill(accent[0], accent[1], accent[2], 100);
+          p.rect(31, 44, 34, 25, 7);
+          p.fill(201, 154, 107);
+          p.rect(31, 54, 34, 3, 2);
+          p.fill(warm[0], warm[1], warm[2], 210);
+          for (let i = 0; i < 5; i += 1) {
+            const angle = t * 1.4 + i * 1.26;
+            p.circle(48 + Math.cos(angle) * 12, 48 + Math.sin(angle) * 8, 2.6);
+          }
+          p.fill(70, 66, 58);
+          p.rect(40, 34, 16, 5, 2);
+        } else if (method === "braise") {
+          steam(48, 105);
+          p.fill(236, 239, 232);
+          p.rect(24, 43, 48, 30, 9);
+          p.fill(180, 86, 72);
+          p.rect(29, 49, 38, 19, 6);
+          p.fill(217, 180, 94, 230);
+          p.circle(37, 58, 4);
+          p.circle(52, 55, 3);
+          p.circle(58, 62, 3.5);
+          p.fill(201, 154, 107);
+          p.rect(22, 38, 52, 5, 3);
+          p.circle(48, 36, 5);
+        } else {
+          steam(48, 80);
+          p.fill(236, 239, 232);
+          p.rect(24, 43, 48, 30, 9);
+          p.fill(217, 180, 94);
+          p.rect(29, 50, 38, 18, 6);
+          p.fill(255, 255, 255, 200);
+          for (let i = 0; i < 4; i += 1) {
+            const x = 34 + i * 10;
+            const y = 58 + Math.sin(t * 3 + i) * 2;
+            p.circle(x, y, 3);
+          }
+          p.fill(201, 154, 107);
+          p.rect(22, 38, 52, 5, 3);
+          p.circle(48, 36, 5);
+        }
+        p.noStroke();
+      }
+
+      function initCookVisual() {
+        if (!window.p5 || !manualCookVisualHost) return;
+        const reduceMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        new window.p5((p) => {
+          let elapsed = 0;
+          p.setup = () => {
+            const canvas = p.createCanvas(96, 96);
+            canvas.parent(manualCookVisualHost);
+            p.pixelDensity(1);
+            p.frameRate(18);
+            p.noLoop();
+            syncManualCookButtons();
+          };
+          p.draw = () => {
+            elapsed += 0.06;
+            drawCookVisual(p, manualCook ? manualCook.value : "original", elapsed);
+          };
+          window.__doulvCookVisual = {
+            setMethod() {
+              if (p.width) p.redraw();
+            },
+            start() {
+              if (reduceMotion) {
+                p.noLoop();
+                p.redraw();
+              } else {
+                p.loop();
+              }
+            },
+            stop() {
+              p.noLoop();
+            },
+          };
+        }, manualCookVisualHost);
       }
 
       function syncManualWeightTipFromInput() {
@@ -8530,6 +8766,8 @@
         manualCategory = "全部";
         if (manualCook) manualCook.value = "original";
         syncManualCookOptions("");
+        syncManualCookButtons();
+        window.__doulvCookVisual?.start();
         updateManualWeightTip({ category: "" });
         clearManualPhoto();
         manualSource.textContent = "";
@@ -8554,6 +8792,7 @@
         showManualError("");
         manualLookup = null;
         manualSave.textContent = "记下来";
+        window.__doulvCookVisual?.stop();
         clearManualPhoto();
       }
 
@@ -10966,6 +11205,7 @@
         if (typeof window.__doulvRedrawMonthChart === "function") {
           window.__doulvRedrawMonthChart();
         }
+        window.__doulvCookVisual?.setMethod(manualCook?.value || "original");
         if (!silent) {
           showToast(`已切换到「${THEMES[themeName].label}」主题。`, 2800);
         }
@@ -12095,6 +12335,13 @@
       manualClose.addEventListener("click", closeManualModal);
       manualCancel.addEventListener("click", closeManualModal);
       manualLookupButton.addEventListener("click", lookupManualFood);
+      manualCookChips.forEach((button) => {
+        button.addEventListener("click", () => {
+          if (!manualCook || manualCook.disabled) return;
+          manualCook.value = button.dataset.cook || "original";
+          manualCook.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+      });
       manualPortionFill.addEventListener("click", () => {
         if (!manualPortionG) return;
         manualGrams.value = String(manualPortionG);
@@ -12152,6 +12399,8 @@
       });
       if (manualCook) {
         manualCook.addEventListener("change", () => {
+          syncManualCookButtons();
+          window.__doulvCookVisual?.setMethod(manualCook.value);
           if (manualLookup && manualFoodInput.value.trim()) {
             lookupManualFood();
           }
@@ -14582,6 +14831,7 @@
       applyTheme(currentTheme(), { silent: true });
       initP5Background();
       initMonthChart();
+      initCookVisual();
       setPlanView(planView, { silent: true });
       initDormUi();
       initVisionUi();

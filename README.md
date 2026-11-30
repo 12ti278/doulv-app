@@ -29,21 +29,46 @@ python -m uvicorn app:app --host 127.0.0.1 --port 8000
 
 ## 部署
 
-### Render
+### Render（推荐，带持久磁盘）
 
-仓库里带有 `render.yaml`，可以直接在 Render 新建 Blueprint 并连接本仓库。
+仓库里的 `render.yaml` 已经配置好：
 
-- Build：`pip install -r requirements.txt`
-- Start：`uvicorn app:app --host 0.0.0.0 --port $PORT`
-- 免费实例会休眠，SQLite 和 `uploads/` 在重新部署后可能丢失；正式使用请挂载持久磁盘，或改用 Postgres/对象存储。
+- `plan: starter`（Render 的持久磁盘需要付费实例；免费实例不能挂磁盘）
+- 1GB 磁盘挂载到 `/var/data`
+- 环境变量 `DOULV_DATA_DIR=/var/data`
+- SQLite 文件会落在 `/var/data/agent_test.db`
+- 照片会落在 `/var/data/uploads/`
 
-### Railway / 其他支持 Procfile 的平台
+在 Render 新建 Blueprint 或 Web Service，连接本仓库即可。`render.yaml` 会自动读取构建和启动命令。
 
-平台会自动读取 `Procfile`：
+如果只是临时演示、不在意数据持久化，可以把 `plan` 改回 `free` 并删掉 `disk` 配置；但重新部署后数据库和照片会丢失。
+
+### Railway（挂 Volume）
+
+1. 用本仓库创建 Railway 项目。
+2. 添加一个 Volume，挂载到 `/data`。
+3. 设置环境变量 `DOULV_DATA_DIR=/data`。
+4. Railway 会读取 `railway.toml` 的启动命令和健康检查。
+
+### 数据目录
+
+不设置环境变量时，数据默认放在代码目录：
 
 ```text
-web: uvicorn app:app --host 0.0.0.0 --port ${PORT:-8000}
+agent_test.db
+uploads/
 ```
+
+生产环境建议：
+
+```bash
+DOULV_DATA_DIR=/var/data
+# 或分别指定
+DOULV_DB_PATH=/var/data/agent_test.db
+DOULV_UPLOAD_DIR=/var/data/uploads
+```
+
+SQLite 适合单实例；不要同时开多个实例写同一个 SQLite。需要横向扩容时，应改用 Postgres + 对象存储。
 
 ### GitHub Pages 的限制
 

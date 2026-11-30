@@ -50,13 +50,24 @@ MAX_HISTORY_MESSAGES = 10
 UNKNOWN_FOOD_NOTE = "这道菜我没见过，我按通用快餐给你估算的，可能不太准哦"
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "agent_test.db"
+# 运行数据目录：本地默认代码目录；Render/Railway 用 DOULV_DATA_DIR
+# 指向持久磁盘（例如 /var/data），这样 SQLite 和照片不会随重新部署丢失。
+DATA_DIR = Path(
+    os.environ.get("DOULV_DATA_DIR", str(BASE_DIR))
+).expanduser().resolve()
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+DB_PATH = Path(
+    os.environ.get("DOULV_DB_PATH", str(DATA_DIR / "agent_test.db"))
+).expanduser().resolve()
+DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 # 测试脚本可把它设为 SQLite URI（例如共享缓存的内存库）来隔离测试数据。
 DB_URI = None
 STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(exist_ok=True)
-UPLOAD_DIR = BASE_DIR / "uploads"
-UPLOAD_DIR.mkdir(exist_ok=True)
+UPLOAD_DIR = Path(
+    os.environ.get("DOULV_UPLOAD_DIR", str(DATA_DIR / "uploads"))
+).expanduser().resolve()
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 # 进入真实使用阶段：服务重启不再清理当天数据。
 RESET_TODAY_ON_START = False
