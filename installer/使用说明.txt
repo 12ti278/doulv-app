@@ -1,0 +1,24 @@
+豆绿 · 减脂搭子（Windows 桌面版）
+
+安装：
+1. 把整个压缩包解压到一个文件夹（不要在压缩包里直接运行）。
+2. 双击 install.bat。
+3. 安装完成后会自动启动，桌面和开始菜单会有「豆绿减脂搭子」快捷方式。
+
+运行环境：
+- Windows 10/11
+- 需要系统自带或已安装 Microsoft Edge WebView2 Runtime
+  （Windows 11 一般已自带；没有的话从微软官网安装 WebView2 Runtime）
+
+数据：
+- 本地 SQLite 和照片保存在 %APPDATA%\Doulv\data
+- 关闭应用后数据仍然保留
+- 卸载不会自动删除这个目录，需要彻底删除时手动删
+
+首次使用：
+- 填写昵称、身体档案、预算、宿舍条件
+- 聊天需要在右上角钥匙按钮填写自己的 DeepSeek API Key
+- Key 只保存在本机浏览器/WebView 存储，不写入数据库
+
+卸载：
+- 开始菜单或安装目录运行 uninstall_windows.ps1

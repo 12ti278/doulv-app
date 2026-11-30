@@ -10,6 +10,34 @@
 - 记录：饮食、运动、心情、手记、月计划、像素贴纸
 - 不抓取短视频平台内容；食谱来自本地精选库和用户主动导入
 
+## 桌面版（Windows）
+
+除了浏览器/PWA，本项目还带一个 PyWebView 桌面版：
+
+```text
+desktop.py              # 启动本地 FastAPI + 打开桌面窗口
+requirements-desktop.txt
+Doulv.spec              # PyInstaller 打包配置
+build_windows.bat       # 一键构建 dist\Doulv.exe
+installer/              # 安装/卸载脚本，打包成 Doulv-Windows.zip
+```
+
+构建：
+
+```bat
+build_windows.bat
+```
+
+产物 `dist\Doulv.exe` 会启动本机 FastAPI，界面通过 `127.0.0.1` 加载；SQLite 和照片保存在：
+
+```text
+%APPDATA%\Doulv\data
+```
+
+所以它不是「桌面窗口打开一个云端网址」的空壳，断网也能进入本地数据和主流程。聊天需要用户自己的 DeepSeek Key。
+
+安装包结构：解压 `Doulv-Windows.zip` 后运行 `install.bat`，会复制到 `%LOCALAPPDATA%\Programs\Doulv` 并创建桌面/开始菜单快捷方式。
+
 ## 本地运行
 
 ```bash
