@@ -5553,6 +5553,12 @@ class OnboardingRequest(BaseModel):
     region: str = "全国"
 
 
+@app.get("/api/health")
+def health() -> dict:
+    """Render/Railway 健康检查，不读用户数据。"""
+    return {"status": "ok", "service": "doulv-app"}
+
+
 @app.get("/api/status", response_model=StatusResponse)
 def status(user_id: str = "default") -> StatusResponse:
     """轻量状态接口：不调用大模型，直接复用数据库汇总逻辑。"""
