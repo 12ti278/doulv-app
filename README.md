@@ -70,6 +70,47 @@ DOULV_UPLOAD_DIR=/var/data/uploads
 
 SQLite 适合单实例；不要同时开多个实例写同一个 SQLite。需要横向扩容时，应改用 Postgres + 对象存储。
 
+### 没有国外信用卡：优先这两种
+
+#### 1. 自己的电脑 + Tailscale Funnel（推荐，免费、无需国外卡）
+
+电脑上跑 Docker，再用 Tailscale Funnel 暴露一个 HTTPS 地址。数据在本机 `./data`，重启不丢。
+
+```bash
+# 电脑上
+docker compose up -d --build
+
+# 安装并登录 Tailscale 后
+tailscale up
+tailscale funnel 8000
+```
+
+Tailscale 会给出 `https://你的机器名.xxx.ts.net` 的地址，手机可以直接打开并「添加到主屏幕」。电脑需要保持开机。免费额度和域名以 Tailscale 当前政策为准。
+
+#### 2. Cloudflare Tunnel / localhost.run（临时分享）
+
+不想装 Tailscale，可以用临时 HTTPS 隧道：
+
+```bash
+# Cloudflare 临时隧道，不需要域名
+cloudflared tunnel --url http://localhost:8000
+
+# 或者 SSH 临时隧道
+ssh -R 80:localhost:8000 nokey@localhost.run
+```
+
+地址是临时的，重启会变；适合给朋友演示，不适合长期上线。
+
+#### 3. Render 免费实例（演示，不持久）
+
+Render 免费 Web Service 一般不需要国外信用卡，但会休眠，重新部署会清空 SQLite 和照片。适合先看界面，不适合正式存数据。
+
+#### 4. 国内云试用 / 学生机
+
+阿里云、腾讯云等有试用或学生优惠，支付宝即可；不是永久免费，但比国外平台好付款。买一台最低配轻量服务器，按下面的 Docker 方式跑即可。
+
+> Oracle Cloud Always Free 和 Railway 通常需要国际信用卡/验证，没有国外卡就不建议作为第一选择。
+
 ### 免费或低成本后端怎么选
 
 没有永远免费的午餐，免费额度也会变；按「要不要长期保存数据」选：

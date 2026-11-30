@@ -4374,6 +4374,112 @@
       cursor: pointer;
     }
 
+    /* ---------- 地区选择器 ---------- */
+    .region-native {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .region-trigger {
+      display: flex;
+      width: 100%;
+      height: 43px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 12px;
+      border: 1px solid rgba(80, 100, 86, 0.13);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .region-trigger:hover {
+      border-color: rgba(var(--accent), 0.42);
+    }
+
+    .region-trigger-chevron {
+      color: var(--accent-deep);
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .region-sheet-card {
+      max-width: 560px;
+    }
+
+    .region-search-row input {
+      width: 100%;
+      height: 45px;
+      padding: 0 12px;
+      border: 1px solid rgba(80, 100, 86, 0.13);
+      border-radius: 13px;
+      outline: none;
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .region-search-row input:focus {
+      border-color: rgba(var(--accent), 0.55);
+      box-shadow: 0 0 0 3px rgba(var(--accent), 0.1);
+    }
+
+    .region-groups {
+      display: grid;
+      gap: 13px;
+      margin-top: 12px;
+    }
+
+    .region-group h4 {
+      margin: 0 0 6px;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+
+    .region-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .region-chip {
+      padding: 6px 9px;
+      border: 1px solid rgba(80, 100, 86, 0.12);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.66);
+      color: var(--ink-soft);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .region-chip.active {
+      border-color: rgba(var(--accent), 0.58);
+      background: rgba(var(--accent), 0.16);
+      color: var(--accent-deep);
+      font-weight: 700;
+    }
+
+    .region-empty {
+      padding: 18px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.5);
+      color: var(--muted);
+      font-size: 11px;
+      text-align: center;
+    }
+
     /* ---------- 学校社群 ---------- */
     .community-entry-card {
       display: flex;
@@ -5926,8 +6032,12 @@
       <p class="api-sub">可多选。没有工具也没关系，会推荐免开火、免工具或方便储存的方案。</p>
       <div class="dorm-tool-options" id="dorm-tool-options"></div>
       <div class="form-row">
-        <label for="dorm-region">地区 <span class="optional">（价格参考）</span></label>
-        <select id="dorm-region" class="dorm-region-select"></select>
+        <span class="form-label">地区 <span class="optional">（价格参考）</span></span>
+        <select id="dorm-region" class="region-native" tabindex="-1" aria-hidden="true"></select>
+        <button class="region-trigger" id="dorm-region-trigger" type="button" aria-haspopup="dialog">
+          <span id="dorm-region-label">全国平均</span>
+          <span class="region-trigger-chevron" aria-hidden="true">⌄</span>
+        </button>
       </div>
       <div class="form-row">
         <label for="dorm-note">补充（可选）</label>
@@ -6097,6 +6207,20 @@
     </div>
   </section>
 
+  <section class="api-modal" id="region-modal" hidden role="dialog" aria-modal="true" aria-labelledby="region-title">
+    <div class="api-card region-sheet-card">
+      <button class="modal-close" id="region-close" type="button" aria-label="关闭">×</button>
+      <p class="eyebrow">REGION · PRICE REFERENCE</p>
+      <h2 id="region-title">选择地区</h2>
+      <p class="api-sub">只影响宿舍食谱、水果参考价和预算筛选；不上传定位。全国平均是样本均价。</p>
+      <div class="region-search-row">
+        <input id="region-search" type="search" maxlength="30" placeholder="搜城市，比如：武汉、成都" autocomplete="off">
+      </div>
+      <div class="region-groups" id="region-groups"></div>
+      <p class="api-hint">城市等级和具体城市可能高于或低于全国平均；价格是估算值。</p>
+    </div>
+  </section>
+
   <nav class="tabbar" id="tabbar" aria-label="主导航">
     <button type="button" data-page="chat" class="active">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -6227,8 +6351,12 @@
         </div>
 
         <div class="form-row">
-          <label for="onboarding-region">所在地区 <span class="optional">（用于价格参考）</span></label>
-          <select id="onboarding-region"></select>
+          <span class="form-label">所在地区 <span class="optional">（用于价格参考）</span></span>
+          <select id="onboarding-region" class="region-native" tabindex="-1" aria-hidden="true"></select>
+          <button class="region-trigger" id="onboarding-region-trigger" type="button" aria-haspopup="dialog">
+            <span id="onboarding-region-label">全国平均</span>
+            <span class="region-trigger-chevron" aria-hidden="true">⌄</span>
+          </button>
         </div>
 
         <p class="form-hint">预算只统计吃饭和饮品，按天计算已花和剩余；地区只影响食谱和水果的参考价，不会上传位置。</p>
@@ -6843,6 +6971,8 @@
       const onboardingActivity = $("onboarding-activity");
       const onboardingBudget = $("onboarding-budget");
       const onboardingRegion = $("onboarding-region");
+      const onboardingRegionTrigger = $("onboarding-region-trigger");
+      const onboardingRegionLabel = $("onboarding-region-label");
       const onboardingApiKey = $("onboarding-api-key");
       const onboardingSubmit = $("onboarding-submit");
       const onboardingError = $("onboarding-error");
@@ -6998,6 +7128,12 @@
       const dormModalClose = $("dorm-modal-close");
       const dormToolOptions = $("dorm-tool-options");
       const dormRegionInput = $("dorm-region");
+      const dormRegionTrigger = $("dorm-region-trigger");
+      const dormRegionLabel = $("dorm-region-label");
+      const regionModal = $("region-modal");
+      const regionClose = $("region-close");
+      const regionSearch = $("region-search");
+      const regionGroupsEl = $("region-groups");
       const dormAiButton = $("dorm-ai");
       const dormNoteInput = $("dorm-note");
       const dormErrorEl = $("dorm-error");
@@ -10015,6 +10151,93 @@
         },
       ];
 
+      let regionPickerTarget = "dorm";
+
+      function regionLabelFor(value) {
+        return value === "全国" ? "全国平均" : value;
+      }
+
+      function syncRegionTriggers() {
+        if (onboardingRegionLabel) {
+          onboardingRegionLabel.textContent = regionLabelFor(
+            (onboardingRegion && onboardingRegion.value) || "全国"
+          );
+        }
+        if (dormRegionLabel) {
+          dormRegionLabel.textContent = regionLabelFor(
+            (dormRegionInput && dormRegionInput.value) || "全国"
+          );
+        }
+      }
+
+      function closeRegionPicker() {
+        if (regionModal) regionModal.hidden = true;
+      }
+
+      function renderRegionPicker(query = "") {
+        if (!regionGroupsEl) return;
+        const select =
+          regionPickerTarget === "onboarding" ? onboardingRegion : dormRegionInput;
+        const current = (select && select.value) || "全国";
+        const keyword = query.trim().toLowerCase();
+        regionGroupsEl.textContent = "";
+        let shown = 0;
+
+        DORM_REGION_GROUPS.forEach((group) => {
+          const options = group.options.filter((value) => {
+            if (!keyword) return true;
+            const label = regionLabelFor(value);
+            return (
+              value.toLowerCase().includes(keyword) ||
+              label.toLowerCase().includes(keyword)
+            );
+          });
+          if (!options.length) return;
+          shown += options.length;
+
+          const block = document.createElement("section");
+          block.className = "region-group";
+          const title = document.createElement("h4");
+          title.textContent = group.label;
+          const chips = document.createElement("div");
+          chips.className = "region-chips";
+          options.forEach((value) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "region-chip" + (value === current ? " active" : "");
+            chip.textContent = regionLabelFor(value);
+            chip.dataset.regionValue = value;
+            chip.setAttribute("aria-pressed", String(value === current));
+            chip.addEventListener("click", () => {
+              if (select) {
+                select.value = value;
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+              }
+              syncRegionTriggers();
+              closeRegionPicker();
+            });
+            chips.appendChild(chip);
+          });
+          block.append(title, chips);
+          regionGroupsEl.appendChild(block);
+        });
+
+        if (!shown) {
+          const empty = document.createElement("div");
+          empty.className = "region-empty";
+          empty.textContent = "没有匹配的地区，换个关键词试试。";
+          regionGroupsEl.appendChild(empty);
+        }
+      }
+
+      function openRegionPicker(target) {
+        regionPickerTarget = target === "onboarding" ? "onboarding" : "dorm";
+        if (regionSearch) regionSearch.value = "";
+        renderRegionPicker("");
+        if (regionModal) regionModal.hidden = false;
+        window.setTimeout(() => regionSearch?.focus(), 60);
+      }
+
       function initDormRegionSelects() {
         [onboardingRegion, dormRegionInput].forEach((select) => {
           if (!select || select.childElementCount) return;
@@ -10029,7 +10252,9 @@
             });
             select.appendChild(optgroup);
           });
+          select.addEventListener("change", syncRegionTriggers);
         });
+        syncRegionTriggers();
       }
 
       const dormState = {
@@ -10114,6 +10339,7 @@
         }
         renderDormToolOptions(dormToolOptions, profile.appliances || []);
         if (dormRegionInput) dormRegionInput.value = profile.region || "全国";
+        syncRegionTriggers();
         if (dormNoteInput) dormNoteInput.value = profile.note || "";
         showDormModalError("");
         if (dormModal) dormModal.hidden = false;
@@ -11618,6 +11844,24 @@
         });
       });
 
+      [onboardingRegionTrigger, dormRegionTrigger].forEach((button) => {
+        if (!button) return;
+        button.addEventListener("click", () => {
+          openRegionPicker(button.id.startsWith("onboarding") ? "onboarding" : "dorm");
+        });
+      });
+      if (regionClose) regionClose.addEventListener("click", closeRegionPicker);
+      if (regionModal) {
+        regionModal.addEventListener("click", (event) => {
+          if (event.target === regionModal) closeRegionPicker();
+        });
+      }
+      if (regionSearch) {
+        regionSearch.addEventListener("input", () =>
+          renderRegionPicker(regionSearch.value)
+        );
+      }
+
       /* =========================================================
          颜色主题 + p5.js 柔和背景
          ========================================================= */
@@ -12944,6 +13188,8 @@
         if (event.key !== "Escape") return;
         if (!day2Screen.hidden) {
           closeDay2();
+        } else if (!regionModal.hidden) {
+          closeRegionPicker();
         } else if (!communityModal.hidden) {
           closeCommunityModal();
         } else if (!visionModal.hidden) {
