@@ -707,10 +707,11 @@
 
     .chat-title h1 {
       margin: 0;
+      font-family: "LXGW WenKai", "MiSans", "Microsoft YaHei UI", sans-serif;
       font-size: 27px;
-      font-weight: 700;
+      font-weight: 500;
       line-height: 1.15;
-      letter-spacing: -0.035em;
+      letter-spacing: 0;
     }
 
     .chat-sub {
@@ -1941,7 +1942,7 @@
       .data-cards {
         top: calc(12px + env(safe-area-inset-top));
         right: 10px;
-        width: 186px;
+        width: 172px;
         gap: 7px;
       }
 
@@ -1955,11 +1956,15 @@
       }
 
       .data-label {
-        font-size: 12.5px;
+        font-size: 12px;
       }
 
       .data-sub {
-        font-size: 11px;
+        font-size: 10.5px;
+      }
+
+      .data-card-top {
+        gap: 4px;
       }
 
       .data-main {
@@ -11746,35 +11751,10 @@
             p.circle(w * 0.88, h * 0.48, 14);
             p.circle(w * 0.91, h * 0.42, 9);
 
-            const drawRunner = (x, y, scale, color, phase) => {
-              p.push();
-              p.translate(x, y);
-              p.scale(scale);
-              p.noStroke();
-              p.fill(color[0], color[1], color[2], 210);
-              p.circle(0, -30, 12); // 头
-              p.rect(-7, -24, 14, 22, 7); // 身体
-              p.stroke(color[0], color[1], color[2], 190);
-              p.strokeWeight(2.4);
-              p.strokeCap(p.ROUND);
-              const stride = Math.sin(phase) * 7;
-              p.line(-4, -2, -7 - stride, 12);
-              p.line(4, -2, 7 + stride, 12);
-              p.line(-5, -18, -11 - stride * 0.4, -10);
-              p.line(5, -18, 11 + stride * 0.4, -10);
-              p.noStroke();
-              p.fill(255, 255, 255, 190);
-              p.rect(-3, -22, 6, 12, 3);
-              p.pop();
-            };
-
-            drawRunner(w * 0.56, h * 0.68, 1.05, accent, 1.1);
-            drawRunner(w * 0.72, h * 0.6, 0.82, secondary, 2.4);
-
-            // 小汗滴 / 进度点
-            p.fill(secondary[0], secondary[1], secondary[2], 150);
-            p.circle(w * 0.61, h * 0.42, 3);
-            p.circle(w * 0.77, h * 0.36, 2.4);
+            // 季节性点缀
+            p.fill(secondary[0], secondary[1], secondary[2], 95);
+            p.circle(w * 0.61, h * 0.42, 2.4);
+            p.circle(w * 0.77, h * 0.36, 2);
           };
           window.__doulvCommunityRedraw = () => p.redraw();
         }, communityP5Host);
@@ -17904,9 +17884,11 @@
           renderer.setSize(width, height, false);
           camera.aspect = width / height;
 
-          // 卡片固定在右上角，把搭子稍微向左侧留出呼吸空间。
-          const aspect = width / height;
-          orbit.shift = buddyZone.clientWidth < 480 ? 0.5 : 0;
+          // 卡片固定在右上角，把搭子向左侧留出呼吸空间；
+          // 手机竖屏把镜头拉远一点，避免角色和右侧卡片重叠。
+          const mobile = buddyZone.clientWidth < 480;
+          orbit.radius = mobile ? 9.4 : 7.5;
+          orbit.shift = mobile ? 1.0 : 0;
           applyCameraOrbit();
         }
 
