@@ -2851,10 +2851,17 @@ def init_db() -> None:
                 item TEXT,
                 price REAL,
                 deadline TEXT,
+                photo_id INTEGER,
                 created_at TEXT NOT NULL
             )
             """
         )
+
+        post_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(community_posts)")
+        }
+        if "photo_id" not in post_columns:
+            conn.execute("ALTER TABLE community_posts ADD COLUMN photo_id INTEGER")
 
         conn.execute(
             """
@@ -5533,6 +5540,7 @@ class CommunityPostRequest(BaseModel):
     item: str | None = None
     price: float | None = None
     deadline: str | None = None
+    photo_id: int | None = None
 
 
 class CommunityCommentRequest(BaseModel):
@@ -7255,6 +7263,22 @@ def leave_community(community_id: int, request: CommunityMemberRequest) -> dict:
     return {"status": "ok", "community": _community_payload(row)}
 
 
+FAT_LOSS_GROUPBUY_KEYWORDS = (
+    "减脂", "增肌", "减肥", "健身", "运动", "跑步", "瘦", "健康", "低卡",
+    "无糖", "低脂", "蛋白", "代餐", "轻食", "沙拉", "食材", "食堂",
+    "鸡胸", "鸡腿", "牛肉", "鱼", "虾", "蛋", "牛奶", "酸奶", "豆奶",
+    "豆浆", "豆腐", "燕麦", "全麦", "面包", "蔬菜", "水果", "苹果",
+    "香蕉", "橙", "莓", "玉米", "红薯", "紫薯", "坚果", "咖啡", "茶",
+    "哑铃", "弹力带", "体重秤", "空气炸锅", "电煮锅", "饭盒", "运动服",
+    "运动鞋", "瑜伽垫", "跳绳",
+)
+
+
+def is_fat_loss_groupbuy(item: str, content: str) -> bool:
+    text = f"{item} {content}".lower()
+    return any(keyword.lower() in text for keyword in FAT_LOSS_GROUPBUY_KEYWORDS)
+
+
 def _community_post_payload(row: sqlite3.Row, user_id: str) -> dict:
     return {
         "id": row["id"],
@@ -7268,6 +7292,7 @@ def _community_post_payload(row: sqlite3.Row, user_id: str) -> dict:
         "is_mine": row["user_id"] == user_id,
         "author": "我" if row["user_id"] == user_id else "社群成员",
         "comment_count": int(row["comment_count"] or 0) if "comment_count" in row.keys() else 0,
+        "photo_url": photo_url_for(row["photo_id"], user_id) if "photo_id" in row.keys() else None,
     }
 
 
@@ -7286,7 +7311,7 @@ def list_community_posts(community_id: int, user_id: str = "default") -> dict:
             rows = conn.execute(
                 """
                 SELECT p.id, p.community_id, p.user_id, p.post_type, p.content,
-                       p.item, p.price, p.deadline, p.created_at,
+                       p.item, p.price, p.deadline, p.photo_id, p.created_at,
                        (SELECT COUNT(*) FROM community_post_comments c
                         WHERE c.post_id = p.id) AS comment_count
                 FROM community_posts p
@@ -7317,6 +7342,11 @@ def create_community_post(community_id: int, request: CommunityPostRequest) -> d
         raise HTTPException(status_code=400, detail="动态内容不能为空")
     if post_type == "groupbuy" and not (item or content):
         raise HTTPException(status_code=400, detail="拼单至少写一下物品或说明")
+    if post_type == "groupbuy" and not is_fat_loss_groupbuy(item, content):
+        raise HTTPException(
+            status_code=400,
+            detail="拼单只能发布减脂相关的食材、低卡食品、健身用品或健康餐",
+        )
     if len(content) > 500 or len(item) > 80:
         raise HTTPException(status_code=400, detail="内容太长了")
     price = request.price
@@ -7332,12 +7362,16 @@ def create_community_post(community_id: int, request: CommunityPostRequest) -> d
             ).fetchone()
             if not member:
                 raise HTTPException(status_code=403, detail="先加入社群才能发帖")
+            if request.photo_id is not None and not photo_owned_by(
+                conn, request.photo_id, user_id
+            ):
+                raise HTTPException(status_code=400, detail="照片不存在")
             cursor = conn.execute(
                 """
                 INSERT INTO community_posts
                     (community_id, user_id, post_type, content, item, price,
-                     deadline, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     deadline, photo_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     community_id,
@@ -7347,13 +7381,14 @@ def create_community_post(community_id: int, request: CommunityPostRequest) -> d
                     item or None,
                     None if price is None else round(float(price), 2),
                     deadline,
+                    request.photo_id,
                     created_at,
                 ),
             )
             row = conn.execute(
                 """
                 SELECT p.id, p.community_id, p.user_id, p.post_type, p.content,
-                       p.item, p.price, p.deadline, p.created_at,
+                       p.item, p.price, p.deadline, p.photo_id, p.created_at,
                        (SELECT COUNT(*) FROM community_post_comments c
                         WHERE c.post_id = p.id) AS comment_count
                 FROM community_posts p WHERE p.id = ?
@@ -7539,7 +7574,7 @@ def export_user_data(user_id: str = "default") -> dict:
             data["community_posts"] = [
                 dict(row)
                 for row in conn.execute(
-                    "SELECT id, community_id, post_type, content, item, price, deadline, created_at FROM community_posts WHERE user_id = ?",
+                    "SELECT id, community_id, post_type, content, item, price, deadline, photo_id, created_at FROM community_posts WHERE user_id = ?",
                     (user_id,),
                 ).fetchall()
             ]

@@ -4614,6 +4614,37 @@
       gap: 6px;
     }
 
+    .community-post-photo-row {
+      margin: 3px 0 7px;
+    }
+
+    .community-post-photo-row .photo-pick {
+      padding: 7px 9px;
+      font-size: 10px;
+    }
+
+    .community-post-photo-row .photo-preview img {
+      max-height: 160px;
+      object-fit: cover;
+    }
+
+    .community-groupbuy-hint {
+      margin: 1px 0 6px;
+      color: #9a7045;
+      font-size: 9.5px;
+      line-height: 1.45;
+    }
+
+    .community-post-photo {
+      display: block;
+      width: 100%;
+      max-height: 220px;
+      margin-top: 7px;
+      border-radius: 11px;
+      object-fit: cover;
+      cursor: pointer;
+    }
+
     .community-post-actions {
       display: flex;
       align-items: center;
@@ -6805,11 +6836,20 @@
           </div>
           <textarea id="community-post-content" rows="2" maxlength="500" placeholder="说点什么，或者写拼单说明…"></textarea>
           <div class="community-groupbuy-fields" id="community-groupbuy-fields" hidden>
-            <input id="community-post-item" type="text" maxlength="80" placeholder="拼什么，比如：整箱牛奶">
+            <input id="community-post-item" type="text" maxlength="80" placeholder="拼什么，比如：整箱牛奶、鸡胸肉、瑜伽垫">
             <input id="community-post-price" type="number" min="0" step="0.5" placeholder="预计每人多少钱">
             <input id="community-post-deadline" type="text" maxlength="80" placeholder="截止/地点，比如：周三晚 操场">
+            <p class="community-groupbuy-hint">只允许减脂相关的食材、低卡食品、健身用品或健康餐。</p>
           </div>
-          <p class="community-rule">只支持文字聊天、经验和拼单，不支持发图片；请勿发广告、隐私和无关内容。</p>
+          <div class="community-post-photo-row">
+            <input type="file" id="community-post-photo-input" accept="image/jpeg,image/png,image/webp" hidden>
+            <button class="photo-pick" id="community-post-photo-pick" type="button">加一张照片（可选）</button>
+            <div class="photo-preview" id="community-post-photo-preview" hidden>
+              <img id="community-post-photo-img" alt="社群照片">
+              <button id="community-post-photo-remove" type="button" aria-label="移除照片">×</button>
+            </div>
+          </div>
+          <p class="community-rule">支持文字、照片、聊天经验和拼单；拼单只限减脂相关的食材、低卡食品或健身用品。请勿发广告和隐私内容。</p>
           <div class="community-post-actions">
             <span id="community-post-error" class="api-error" role="alert"></span>
             <button class="primary-button" id="community-post-submit" type="button">发布</button>
@@ -6867,7 +6907,7 @@
         <div class="feature-status-item"><div><strong>数据导出</strong><span>JSON 备份，含个人记录与照片索引</span></div><span class="feature-badge on">已接入</span></div>
         <div class="feature-status-item"><div><strong>本机账号切换</strong><span>按昵称隔离本地数据，不带云端登录</span></div><span class="feature-badge on">已接入</span></div>
         <div class="feature-status-item"><div><strong>云同步</strong><span>需要额外服务器账号体系，当前未接入</span></div><span class="feature-badge off">未接入</span></div>
-        <div class="feature-status-item"><div><strong>社群聊天 / 经验 / 拼单</strong><span>只支持文字，不支持发图片；加入后可聊天和回复</span></div><span class="feature-badge on">已接入</span></div>
+        <div class="feature-status-item"><div><strong>社群聊天 / 经验 / 拼单</strong><span>支持文字、照片、聊天回复和减脂相关拼单</span></div><span class="feature-badge on">已接入</span></div>
       </div>
       <div class="api-actions">
         <button class="primary-button" id="feature-status-ok" type="button">知道了</button>
@@ -7842,6 +7882,11 @@
       const communityPostDeadline = $("community-post-deadline");
       const communityPostSubmit = $("community-post-submit");
       const communityPostError = $("community-post-error");
+      const communityPostPhotoInput = $("community-post-photo-input");
+      const communityPostPhotoPick = $("community-post-photo-pick");
+      const communityPostPhotoPreview = $("community-post-photo-preview");
+      const communityPostPhotoImg = $("community-post-photo-img");
+      const communityPostPhotoRemove = $("community-post-photo-remove");
       const communityPostList = $("community-post-list");
       const communityDate = $("community-date");
       const communitySearch = $("community-search");
@@ -10858,6 +10903,35 @@
 
       let communityFeedId = null;
       let communityPostType = "post";
+      let communityPostPhotoFile = null;
+      let communityPostPhotoObjectUrl = "";
+
+      function setCommunityPostPhoto(file) {
+        const error = validatePhotoFile(file);
+        if (error) {
+          showCommunityPostError(error);
+          return;
+        }
+        if (communityPostPhotoObjectUrl) {
+          URL.revokeObjectURL(communityPostPhotoObjectUrl);
+        }
+        communityPostPhotoFile = file;
+        communityPostPhotoObjectUrl = URL.createObjectURL(file);
+        communityPostPhotoImg.src = communityPostPhotoObjectUrl;
+        communityPostPhotoPreview.hidden = false;
+        showCommunityPostError("");
+      }
+
+      function clearCommunityPostPhoto() {
+        if (communityPostPhotoObjectUrl) {
+          URL.revokeObjectURL(communityPostPhotoObjectUrl);
+        }
+        communityPostPhotoObjectUrl = "";
+        communityPostPhotoFile = null;
+        communityPostPhotoInput.value = "";
+        communityPostPhotoImg.removeAttribute("src");
+        communityPostPhotoPreview.hidden = true;
+      }
 
       function openCommunityFeed(communityId, communityName) {
         communityFeedId = communityId;
@@ -10870,6 +10944,7 @@
         if (communityPostItem) communityPostItem.value = "";
         if (communityPostPrice) communityPostPrice.value = "";
         if (communityPostDeadline) communityPostDeadline.value = "";
+        clearCommunityPostPhoto();
         if (communityGroupbuyFields) communityGroupbuyFields.hidden = true;
         syncCommunityPostType();
         showCommunityPostError("");
@@ -10947,6 +11022,18 @@
             deadline.className = "community-post-price";
             deadline.textContent = `截止/地点：${post.deadline}`;
             card.appendChild(deadline);
+          }
+
+          if (post.photo_url) {
+            const photo = document.createElement("img");
+            photo.className = "community-post-photo";
+            photo.src = post.photo_url;
+            photo.alt = "社群照片";
+            photo.loading = "lazy";
+            photo.addEventListener("click", () => {
+              window.open(post.photo_url, "_blank", "noopener");
+            });
+            card.appendChild(photo);
           }
 
           const footer = document.createElement("div");
@@ -11131,6 +11218,11 @@
         communityPostSubmit.textContent = "发布中…";
         showCommunityPostError("");
         try {
+          let photoId = null;
+          if (communityPostPhotoFile) {
+            const uploaded = await uploadPhoto(communityPostPhotoFile);
+            photoId = uploaded.photo_id;
+          }
           const response = await fetch(
             `/api/communities/${communityFeedId}/posts`,
             {
@@ -11143,6 +11235,7 @@
                 item: item || null,
                 price,
                 deadline: communityPostDeadline?.value.trim() || null,
+                photo_id: photoId,
               }),
             }
           );
@@ -11156,6 +11249,7 @@
           if (communityPostItem) communityPostItem.value = "";
           if (communityPostPrice) communityPostPrice.value = "";
           if (communityPostDeadline) communityPostDeadline.value = "";
+          clearCommunityPostPhoto();
           showToast(
             communityPostType === "groupbuy" ? "拼单发布成功。" : "聊天/经验已发布。",
             3000
@@ -13595,6 +13689,21 @@
       });
       if (communityPostSubmit) {
         communityPostSubmit.addEventListener("click", submitCommunityPost);
+      }
+      if (communityPostPhotoPick) {
+        communityPostPhotoPick.addEventListener("click", () =>
+          communityPostPhotoInput.click()
+        );
+      }
+      if (communityPostPhotoInput) {
+        communityPostPhotoInput.addEventListener("change", () => {
+          const file =
+            communityPostPhotoInput.files && communityPostPhotoInput.files[0];
+          if (file) setCommunityPostPhoto(file);
+        });
+      }
+      if (communityPostPhotoRemove) {
+        communityPostPhotoRemove.addEventListener("click", clearCommunityPostPhoto);
       }
 
       if (communitySearchButton) {
