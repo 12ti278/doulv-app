@@ -22,6 +22,54 @@
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
   <title>豆绿 · 减脂搭子</title>
   <style>
+    @font-face {
+      font-family: "MiSans";
+      src: url("/static/fonts/MiSans-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "MiSans";
+      src: url("/static/fonts/MiSans-Medium.ttf") format("truetype");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "MiSans";
+      src: url("/static/fonts/MiSans-Semibold.ttf") format("truetype");
+      font-weight: 600;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "MiSans";
+      src: url("/static/fonts/MiSans-Bold.ttf") format("truetype");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "LXGW WenKai";
+      src: url("/static/fonts/LXGWWenKai-Regular.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "LXGW WenKai";
+      src: url("/static/fonts/LXGWWenKai-Medium.ttf") format("truetype");
+      font-weight: 500;
+      font-style: normal;
+      font-display: swap;
+    }
+
     :root {
       color-scheme: light;
       --bg: #f1ede4;
@@ -29,7 +77,7 @@
       --surface-soft: #f6f1e7;
       --ink: #2f3a33;
       --ink-soft: #5f6d63;
-      --muted: #8b978e;
+      --muted: #6d7a70;
       --green: #7fb58f;
       --green-deep: #5e9473;
       --green-soft: #dcebe0;
@@ -44,9 +92,7 @@
       --line: rgba(80, 100, 86, 0.09);
       --glass: rgba(255, 252, 245, 0.62);
       --shadow: 0 24px 70px rgba(71, 91, 76, 0.14);
-      --font: "Segoe UI Variable Text", "Segoe UI Variable Display",
-        "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB",
-        "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+      --font: "MiSans", "Microsoft YaHei UI", "PingFang SC", sans-serif;
     }
 
     html[data-theme="latte"] {
@@ -946,6 +992,29 @@
 
     .quick-chip:active:not(:disabled) {
       transform: scale(0.96);
+    }
+
+    .quick-more-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .quick-more-grid button {
+      height: 44px;
+      border: 1px solid rgba(var(--accent), 0.18);
+      border-radius: 14px;
+      background: rgba(var(--surface-rgb), 0.82);
+      color: var(--ink-soft);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .quick-more-grid button:hover {
+      background: rgba(var(--accent), 0.1);
+      color: var(--accent-deep);
     }
 
     .quick-chip:disabled {
@@ -2697,9 +2766,10 @@
 
     .page-title h1 {
       margin: 0;
-      font-size: 38px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
+      font-family: "LXGW WenKai", "MiSans", "Microsoft YaHei UI", sans-serif;
+      font-size: 36px;
+      font-weight: 500;
+      letter-spacing: 0;
       line-height: 1;
     }
 
@@ -2825,6 +2895,39 @@
       object-fit: contain;
     }
 
+    .profile-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .profile-edit-inline {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      border: 1px solid rgba(80, 100, 86, 0.12);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.66);
+      color: var(--accent-deep);
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .profile-avatar,
+    .goal-badge {
+      cursor: pointer;
+    }
+
+    .profile-avatar {
+      transition: transform 0.16s, box-shadow 0.16s;
+    }
+
+    .profile-avatar:hover {
+      transform: scale(1.03);
+      box-shadow: 0 4px 14px rgba(72, 93, 77, 0.12);
+    }
+
     .profile-meta {
       flex: 1;
       min-width: 0;
@@ -2848,9 +2951,11 @@
 
     .goal-badge {
       padding: 5px 11px;
+      border: 0;
       border-radius: 999px;
       background: #f0a85a;
       color: #fff;
+      font-family: inherit;
       font-size: 11px;
       font-weight: 700;
       white-space: nowrap;
@@ -2875,8 +2980,13 @@
       gap: 13px;
       margin-bottom: 18px;
       padding: 16px 18px;
+      border: 1px solid rgba(var(--accent), 0.14);
       border-radius: 26px;
-      background: linear-gradient(135deg, #fdf0c4, #f8e5a9);
+      background: linear-gradient(
+        135deg,
+        rgba(var(--accent), 0.16),
+        rgba(var(--surface-soft-rgb), 0.82)
+      );
     }
 
     .activity-icon {
@@ -2909,7 +3019,7 @@
 
     .activity-text p {
       margin: 0;
-      color: #7d6a3d;
+      color: var(--muted);
       font-size: 12px;
       line-height: 1.4;
     }
@@ -2919,7 +3029,7 @@
       padding: 0 17px;
       border: 0;
       border-radius: 999px;
-      background: #15110c;
+      background: var(--green-deep);
       color: #fff;
       font-family: inherit;
       font-size: 12px;
@@ -3162,14 +3272,14 @@
     }
 
     .records-switch button {
-      height: 32px;
+      height: 34px;
       padding: 0 18px;
       border: 0;
       border-radius: 999px;
       background: transparent;
       color: var(--muted);
       font-family: inherit;
-      font-size: 12.5px;
+      font-size: 14px;
       font-weight: 600;
       cursor: pointer;
       transition: background 0.16s, color 0.16s, box-shadow 0.16s;
@@ -3426,7 +3536,7 @@
       display: block;
       margin: 4px 0 7px;
       color: var(--ink-soft);
-      font-size: 13px;
+      font-size: 15px;
       font-weight: 600;
     }
 
@@ -3441,8 +3551,12 @@
       background: rgba(255, 255, 255, 0.8);
       color: var(--ink);
       font-family: inherit;
-      font-size: 14px;
-      line-height: 1.6;
+      font-size: 16px;
+      line-height: 1.75;
+    }
+
+    .journal-card textarea::placeholder {
+      color: #93a198;
     }
 
     .journal-card textarea:focus {
@@ -3458,14 +3572,14 @@
     }
 
     .mood-chips button {
-      height: 32px;
+      height: 34px;
       padding: 0 13px;
       border: 1px solid rgba(80, 100, 86, 0.12);
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.7);
       color: var(--muted);
       font-family: inherit;
-      font-size: 12px;
+      font-size: 14px;
       cursor: pointer;
     }
 
@@ -3571,7 +3685,7 @@
       }
 
       .page-title h1 {
-        font-size: 32px;
+        font-size: 36px;
       }
 
       .page-head {
@@ -6233,15 +6347,11 @@
       </div>
 
       <div class="quick-bar" id="quick-bar" aria-label="快捷指令">
-        <button type="button" class="quick-chip" id="manual-chip" data-action="manual">手动记一餐</button>
-        <button type="button" class="quick-chip" id="voice-chip" data-action="voice">语音说一句</button>
+        <button type="button" class="quick-chip" id="manual-chip" data-action="manual">记一餐</button>
+        <button type="button" class="quick-chip" id="voice-chip" data-action="voice">语音</button>
         <button type="button" class="quick-chip" id="saving-chip" data-action="saving">省钱建议</button>
         <button type="button" class="quick-chip" id="science-chip" data-action="science">每日科普</button>
-        <button type="button" class="quick-chip" data-message="查余额">查余额</button>
-        <button type="button" class="quick-chip" data-message="看周报">看周报</button>
-        <button type="button" class="quick-chip" data-message="想暴食">想暴食</button>
-        <button type="button" class="quick-chip" data-message="吃食堂">吃食堂</button>
-        <button type="button" class="quick-chip" data-message="今天每元性价比怎么样？">查性价比</button>
+        <button type="button" class="quick-chip" id="quick-more-chip" data-action="more">更多</button>
       </div>
 
       <form class="composer" id="chat-form">
@@ -6311,10 +6421,13 @@
     <div class="profile-row">
       <img class="profile-avatar" id="profile-avatar" src="/static/avatars/hamster.webp" alt="">
       <div class="profile-meta">
-        <h2 id="profile-name">豆绿的朋友</h2>
+        <div class="profile-name-row">
+          <h2 id="profile-name">豆绿的朋友</h2>
+          <button class="profile-edit-inline" id="profile-edit-inline" type="button" aria-label="修改显示昵称" title="修改显示昵称">✎</button>
+        </div>
         <p id="profile-id">ID: —</p>
       </div>
-      <span class="goal-badge" id="profile-goal-badge">减脂</span>
+      <button class="goal-badge" id="profile-goal-badge" type="button" title="修改目标模式">减脂</button>
     </div>
 
     <div class="activity-card">
@@ -7008,6 +7121,22 @@
       </div>
       <div class="api-actions">
         <button class="primary-button" id="feature-status-ok" type="button">知道了</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="api-modal" id="quick-more-modal" hidden role="dialog" aria-modal="true" aria-labelledby="quick-more-title">
+    <div class="api-card quick-more-card">
+      <button class="modal-close" id="quick-more-close" type="button" aria-label="关闭">×</button>
+      <p class="eyebrow">MORE · SHORTCUTS</p>
+      <h2 id="quick-more-title">更多快捷指令</h2>
+      <p class="api-sub">把这些收进「更多」，主界面只留最常用的入口。</p>
+      <div class="quick-more-grid">
+        <button type="button" data-message="查余额">查余额</button>
+        <button type="button" data-message="看周报">看周报</button>
+        <button type="button" data-message="吃食堂">吃食堂</button>
+        <button type="button" data-message="想暴食">想暴食</button>
+        <button type="button" data-message="今天每元性价比怎么样？">查性价比</button>
       </div>
     </div>
   </section>
@@ -7761,6 +7890,8 @@
       const sendButton = $("send");
       const micButton = $("mic-button");
       const quickButtons = Array.from(document.querySelectorAll(".quick-chip"));
+      const quickMoreModal = $("quick-more-modal");
+      const quickMoreClose = $("quick-more-close");
       const nicknameInput = $("nickname");
 
       const onboarding = $("onboarding");
@@ -7950,6 +8081,7 @@
       const profileName = $("profile-name");
       const profileId = $("profile-id");
       const profileGoalBadge = $("profile-goal-badge");
+      const profileEditInline = $("profile-edit-inline");
       const activityButton = $("activity-button");
       const activityCopy = $("activity-copy");
       const profilePlanTitle = $("profile-plan-title");
@@ -8244,6 +8376,30 @@
       /* =========================================================
          通用小工具
          ========================================================= */
+
+      const DISPLAY_NAME_KEY = "doulv_display_name";
+
+      function readDisplayName() {
+        try {
+          return (
+            localStorage.getItem(DISPLAY_NAME_KEY) ||
+            localStorage.getItem(USER_STORAGE_KEY) ||
+            ""
+          );
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function writeDisplayName(value) {
+        const next = String(value || "").trim().slice(0, 20);
+        try {
+          if (next) localStorage.setItem(DISPLAY_NAME_KEY, next);
+          else localStorage.removeItem(DISPLAY_NAME_KEY);
+        } catch (_) {
+          // 忽略隐私模式。
+        }
+      }
 
       function readStoredNickname() {
         try {
@@ -11389,62 +11545,92 @@
 
       function initCommunityVisual() {
         if (!window.p5 || !communityP5Host) return;
-        const reduceMotion = window.matchMedia(
-          "(prefers-reduced-motion: reduce)"
-        ).matches;
         new window.p5((p) => {
-          let t = 0;
-          const nodes = [];
           p.setup = () => {
             const width = Math.max(communityP5Host.clientWidth || 360, 320);
             const canvas = p.createCanvas(width, 150);
             canvas.parent(communityP5Host);
             p.pixelDensity(1);
             p.noLoop();
-            for (let i = 0; i < 9; i += 1) {
-              nodes.push({
-                x: p.random(20, width - 20),
-                y: p.random(20, 130),
-                r: p.random(2.5, 5),
-                phase: p.random(p.TWO_PI),
-              });
-            }
+            p.textFont("sans-serif");
           };
           p.draw = () => {
             p.clear();
             const theme = THEMES[currentTheme()] || THEMES.sage;
             const accent = theme.accent;
             const secondary = theme.secondary;
+            const w = p.width;
+            const h = p.height;
+
+            // 柔和背景块
             p.noStroke();
             p.fill(accent[0], accent[1], accent[2], 12);
-            p.circle(p.width * 0.22, 50, 170);
+            p.circle(w * 0.2, h * 0.36, h * 0.95);
             p.fill(secondary[0], secondary[1], secondary[2], 14);
-            p.circle(p.width * 0.82, 100, 190);
+            p.circle(w * 0.85, h * 0.78, h * 1.1);
 
-            p.stroke(accent[0], accent[1], accent[2], 42);
-            p.strokeWeight(1);
-            for (let i = 0; i < nodes.length; i += 1) {
-              for (let j = i + 1; j < nodes.length; j += 1) {
-                if (p.dist(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y) < 100) {
-                  p.line(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y);
-                }
+            // 右侧校园建筑剪影
+            p.fill(255, 255, 255, 115);
+            p.rect(w * 0.66, h * 0.26, w * 0.18, h * 0.62, 7);
+            p.fill(accent[0], accent[1], accent[2], 38);
+            for (let row = 0; row < 3; row += 1) {
+              for (let col = 0; col < 2; col += 1) {
+                p.rect(
+                  w * 0.68 + col * w * 0.065,
+                  h * 0.34 + row * h * 0.15,
+                  w * 0.038,
+                  h * 0.075,
+                  2
+                );
               }
             }
-            nodes.forEach((node, index) => {
-              const pulse = reduceMotion ? 0 : Math.sin(t + node.phase) * 1.1;
+
+            // 操场跑道
+            p.noFill();
+            p.stroke(accent[0], accent[1], accent[2], 58);
+            p.strokeWeight(1.2);
+            p.ellipse(w * 0.48, h * 1.05, w * 0.72, h * 0.7);
+            p.ellipse(w * 0.48, h * 1.05, w * 0.6, h * 0.56);
+            p.ellipse(w * 0.48, h * 1.05, w * 0.48, h * 0.42);
+
+            // 树和叶子
+            p.noStroke();
+            p.fill(accent[0], accent[1], accent[2], 70);
+            p.circle(w * 0.14, h * 0.72, 24);
+            p.circle(w * 0.19, h * 0.66, 17);
+            p.fill(secondary[0], secondary[1], secondary[2], 80);
+            p.circle(w * 0.88, h * 0.48, 14);
+            p.circle(w * 0.91, h * 0.42, 9);
+
+            const drawRunner = (x, y, scale, color, phase) => {
+              p.push();
+              p.translate(x, y);
+              p.scale(scale);
               p.noStroke();
-              p.fill(
-                index % 2 === 0 ? accent[0] : secondary[0],
-                index % 2 === 0 ? accent[1] : secondary[1],
-                index % 2 === 0 ? accent[2] : secondary[2],
-                155
-              );
-              p.circle(node.x, node.y, node.r * 2 + pulse);
-            });
-            if (!reduceMotion) {
-              t += 0.025;
-              p.redraw();
-            }
+              p.fill(color[0], color[1], color[2], 210);
+              p.circle(0, -30, 12); // 头
+              p.rect(-7, -24, 14, 22, 7); // 身体
+              p.stroke(color[0], color[1], color[2], 190);
+              p.strokeWeight(2.4);
+              p.strokeCap(p.ROUND);
+              const stride = Math.sin(phase) * 7;
+              p.line(-4, -2, -7 - stride, 12);
+              p.line(4, -2, 7 + stride, 12);
+              p.line(-5, -18, -11 - stride * 0.4, -10);
+              p.line(5, -18, 11 + stride * 0.4, -10);
+              p.noStroke();
+              p.fill(255, 255, 255, 190);
+              p.rect(-3, -22, 6, 12, 3);
+              p.pop();
+            };
+
+            drawRunner(w * 0.56, h * 0.68, 1.05, accent, 1.1);
+            drawRunner(w * 0.72, h * 0.6, 0.82, secondary, 2.4);
+
+            // 小汗滴 / 进度点
+            p.fill(secondary[0], secondary[1], secondary[2], 150);
+            p.circle(w * 0.61, h * 0.42, 3);
+            p.circle(w * 0.77, h * 0.36, 2.4);
           };
           window.__doulvCommunityRedraw = () => p.redraw();
         }, communityP5Host);
@@ -12360,6 +12546,7 @@
         const goalMode = status.goal_mode || "fat_loss";
         const goalLabel = status.goal_label || GOAL_LABELS[goalMode] || "减脂";
         const name =
+          readDisplayName().trim() ||
           readStoredNickname().trim() ||
           (currentUserId !== "default" ? currentUserId : "豆绿的朋友");
         const plan = getPlanInfo();
@@ -13776,6 +13963,21 @@
         button.addEventListener("click", () => changeRecordMode(button.dataset.mode));
       });
 
+      profileAvatar.addEventListener("click", openAvatarModal);
+      profileGoalBadge.addEventListener("click", () => openGoalModal());
+      profileEditInline.addEventListener("click", () => {
+        const current = profileName.textContent || "";
+        const next = window.prompt("修改显示昵称（只改显示名，不切换数据）", current);
+        if (next === null) return;
+        const name = next.trim().slice(0, 20);
+        if (!name) {
+          showToast("昵称不能为空。", 2800);
+          return;
+        }
+        writeDisplayName(name);
+        profileName.textContent = name;
+        showToast("显示昵称已更新。", 2800);
+      });
       profileLogWeight.addEventListener("click", openWeightModal);
       activityButton.addEventListener("click", () => showPage("journal"));
       profileFullPlan.addEventListener("click", () => showPage("plan"));
@@ -13830,6 +14032,23 @@
       });
       exerciseName.addEventListener("input", syncExerciseChips);
       exerciseSave.addEventListener("click", saveExerciseEntry);
+
+      if (quickMoreClose) {
+        quickMoreClose.addEventListener("click", () => {
+          if (quickMoreModal) quickMoreModal.hidden = true;
+        });
+      }
+      if (quickMoreModal) {
+        quickMoreModal.addEventListener("click", (event) => {
+          if (event.target === quickMoreModal) quickMoreModal.hidden = true;
+        });
+        quickMoreModal.querySelectorAll("[data-message]").forEach((button) => {
+          button.addEventListener("click", () => {
+            quickMoreModal.hidden = true;
+            sendMessage(button.dataset.message || "");
+          });
+        });
+      }
 
       if (featureStatusButton) {
         featureStatusButton.addEventListener("click", openFeatureStatus);
@@ -15340,6 +15559,8 @@
         if (event.key !== "Escape") return;
         if (!day2Screen.hidden) {
           closeDay2();
+        } else if (!quickMoreModal.hidden) {
+          quickMoreModal.hidden = true;
         } else if (!featureStatusModal.hidden) {
           closeFeatureStatus();
         } else if (!regionModal.hidden) {
@@ -15724,6 +15945,10 @@
           }
           if (button.dataset.action === "saving") {
             showSavingTips();
+            return;
+          }
+          if (button.dataset.action === "more") {
+            if (quickMoreModal) quickMoreModal.hidden = false;
             return;
           }
           if (button.dataset.action === "voice") {
