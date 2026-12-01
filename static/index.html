@@ -4634,6 +4634,95 @@
       margin: 0;
     }
 
+    .community-rule {
+      margin: 2px 0 7px;
+      color: var(--muted);
+      font-size: 9.5px;
+      line-height: 1.5;
+    }
+
+    .community-post-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 7px;
+    }
+
+    .community-comment-toggle {
+      border: 0;
+      background: transparent;
+      color: var(--accent-deep);
+      font-family: inherit;
+      font-size: 9.5px;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .community-comments {
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px dashed rgba(var(--accent), 0.18);
+    }
+
+    .community-comment {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 0;
+      color: var(--ink-soft);
+      font-size: 10.5px;
+      line-height: 1.5;
+    }
+
+    .community-comment strong {
+      color: var(--accent-deep);
+      font-weight: 600;
+    }
+
+    .community-comment-form {
+      display: flex;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .community-comment-form input {
+      flex: 1;
+      min-width: 0;
+      height: 32px;
+      padding: 0 9px;
+      border: 1px solid rgba(80, 100, 86, 0.12);
+      border-radius: 9px;
+      outline: none;
+      background: rgba(255, 255, 255, 0.8);
+      font-family: inherit;
+      font-size: 10.5px;
+    }
+
+    .community-comment-form button {
+      flex: 0 0 auto;
+      border: 0;
+      border-radius: 9px;
+      padding: 0 9px;
+      background: rgba(var(--accent), 0.12);
+      color: var(--accent-deep);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .community-comment-delete {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
     .community-post-item {
       padding: 10px 11px;
       margin-bottom: 6px;
@@ -5476,6 +5565,15 @@
       box-shadow: 0 0 0 3px rgba(var(--accent), 0.1);
     }
 
+    .exercise-photo-row {
+      margin: 2px 0 12px;
+    }
+
+    .exercise-entry-photo {
+      max-width: 180px;
+      margin-top: 8px;
+    }
+
     .exercise-entry .exercise-meta {
       color: var(--muted);
       font-size: 10.5px;
@@ -6187,7 +6285,7 @@
     </header>
 
     <div class="records-switch" role="tablist" aria-label="记录类型">
-      <button type="button" data-subpage="journal">手记</button>
+      <button type="button" data-subpage="journal">饮食</button>
       <button type="button" data-subpage="exercise">运动</button>
       <button type="button" data-subpage="plan" class="active">计划</button>
       <button type="button" data-subpage="dorm">宿舍餐</button>
@@ -6240,14 +6338,14 @@
   <section class="app-page page-journal" id="page-journal" hidden>
     <header class="page-head">
       <div class="page-title">
-        <span class="page-eyebrow">JOURNAL · HOW TODAY FELT</span>
-        <h1>记一笔</h1>
+        <span class="page-eyebrow">MEALS · HOW TODAY FELT</span>
+        <h1>饮食手记</h1>
       </div>
       <span class="page-date" id="journal-date"></span>
     </header>
 
     <div class="records-switch" role="tablist" aria-label="记录类型">
-      <button type="button" data-subpage="journal" class="active">手记</button>
+      <button type="button" data-subpage="journal" class="active">饮食</button>
       <button type="button" data-subpage="exercise">运动</button>
       <button type="button" data-subpage="plan">计划</button>
       <button type="button" data-subpage="dorm">宿舍餐</button>
@@ -6317,7 +6415,7 @@
     </header>
 
     <div class="records-switch" role="tablist" aria-label="记录类型">
-      <button type="button" data-subpage="journal">手记</button>
+      <button type="button" data-subpage="journal">饮食</button>
       <button type="button" data-subpage="exercise" class="active">运动</button>
       <button type="button" data-subpage="plan">计划</button>
       <button type="button" data-subpage="dorm">宿舍餐</button>
@@ -6370,6 +6468,22 @@
       <label class="journal-label" for="exercise-feeling">练完的感受</label>
       <textarea id="exercise-feeling" rows="3" maxlength="500" placeholder="比如：腿有点抖，但心情很好；今天比上次多做了两个…"></textarea>
 
+      <div class="photo-pick-row exercise-photo-row">
+        <input type="file" id="exercise-photo-input" accept="image/jpeg,image/png,image/webp" hidden>
+        <button class="photo-pick" id="exercise-photo-pick" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="6" width="18" height="14" rx="3"></rect>
+            <circle cx="12" cy="13" r="3.4"></circle>
+            <path d="m8 6 1.2-2h5.6L16 6"></path>
+          </svg>
+          加一张运动照片（可选）
+        </button>
+        <div class="photo-preview" id="exercise-photo-preview" hidden>
+          <img id="exercise-photo-img" alt="运动照片">
+          <button id="exercise-photo-remove" type="button" aria-label="移除照片">×</button>
+        </div>
+      </div>
+
       <button class="journal-save" id="exercise-save" type="button">记下这次运动</button>
       <p class="api-error" id="exercise-error" role="alert"></p>
     </article>
@@ -6390,7 +6504,7 @@
     </header>
 
     <div class="records-switch" role="tablist" aria-label="记录类型">
-      <button type="button" data-subpage="journal">手记</button>
+      <button type="button" data-subpage="journal">饮食</button>
       <button type="button" data-subpage="exercise">运动</button>
       <button type="button" data-subpage="plan">计划</button>
       <button type="button" data-subpage="dorm" class="active">宿舍餐</button>
@@ -6631,7 +6745,7 @@
       <div class="community-hero-copy">
         <p class="community-hero-eyebrow">FIND YOUR PEOPLE</p>
         <strong>同校、同校区、同一段减脂路</strong>
-        <p>搜索社群、创建社群、加入后看动态和拼单。</p>
+        <p>搜索社群、创建社群，加入后聊天、聊经验、拼单。</p>
       </div>
     </div>
 
@@ -6679,14 +6793,14 @@
         <div class="community-feed-head">
           <div>
             <p class="dorm-kicker">FEED · GROUP BUY</p>
-            <h3 id="community-feed-title">社群动态</h3>
+            <h3 id="community-feed-title">社群聊天</h3>
           </div>
           <button class="record-action" id="community-feed-close" type="button">收起</button>
         </div>
 
         <div class="community-post-compose">
           <div class="community-post-type" id="community-post-type" role="group" aria-label="动态类型">
-            <button type="button" data-post-type="post" class="active">发动态</button>
+            <button type="button" data-post-type="post" class="active">聊天 / 经验</button>
             <button type="button" data-post-type="groupbuy">拼单</button>
           </div>
           <textarea id="community-post-content" rows="2" maxlength="500" placeholder="说点什么，或者写拼单说明…"></textarea>
@@ -6695,6 +6809,7 @@
             <input id="community-post-price" type="number" min="0" step="0.5" placeholder="预计每人多少钱">
             <input id="community-post-deadline" type="text" maxlength="80" placeholder="截止/地点，比如：周三晚 操场">
           </div>
+          <p class="community-rule">只支持文字聊天、经验和拼单，不支持发图片；请勿发广告、隐私和无关内容。</p>
           <div class="community-post-actions">
             <span id="community-post-error" class="api-error" role="alert"></span>
             <button class="primary-button" id="community-post-submit" type="button">发布</button>
@@ -6752,7 +6867,7 @@
         <div class="feature-status-item"><div><strong>数据导出</strong><span>JSON 备份，含个人记录与照片索引</span></div><span class="feature-badge on">已接入</span></div>
         <div class="feature-status-item"><div><strong>本机账号切换</strong><span>按昵称隔离本地数据，不带云端登录</span></div><span class="feature-badge on">已接入</span></div>
         <div class="feature-status-item"><div><strong>云同步</strong><span>需要额外服务器账号体系，当前未接入</span></div><span class="feature-badge off">未接入</span></div>
-        <div class="feature-status-item"><div><strong>社群发帖 / 拼单</strong><span>加入社群后可发动态、拼单、删除自己的内容</span></div><span class="feature-badge on">已接入</span></div>
+        <div class="feature-status-item"><div><strong>社群聊天 / 经验 / 拼单</strong><span>只支持文字，不支持发图片；加入后可聊天和回复</span></div><span class="feature-badge on">已接入</span></div>
       </div>
       <div class="api-actions">
         <button class="primary-button" id="feature-status-ok" type="button">知道了</button>
@@ -7806,6 +7921,11 @@
       const exerciseSets = $("exercise-sets");
       const exerciseReps = $("exercise-reps");
       const exerciseLoad = $("exercise-load");
+      const exercisePhotoInput = $("exercise-photo-input");
+      const exercisePhotoPick = $("exercise-photo-pick");
+      const exercisePhotoPreview = $("exercise-photo-preview");
+      const exercisePhotoImg = $("exercise-photo-img");
+      const exercisePhotoRemove = $("exercise-photo-remove");
       const exerciseFeeling = $("exercise-feeling");
       const exerciseSave = $("exercise-save");
       const exerciseError = $("exercise-error");
@@ -9198,6 +9318,8 @@
       let manualPhotoObjectUrl = "";
       let journalPhotoFile = null;
       let journalPhotoObjectUrl = "";
+      let exercisePhotoFile = null;
+      let exercisePhotoObjectUrl = "";
       const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
       const PHOTO_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
       let manualFoods = [];
@@ -9632,6 +9754,29 @@
         journalPhotoInput.value = "";
         journalPhotoImg.removeAttribute("src");
         journalPhotoPreview.hidden = true;
+      }
+
+      function setExercisePhoto(file) {
+        const error = validatePhotoFile(file);
+        if (error) {
+          showExerciseError(error);
+          return;
+        }
+        if (exercisePhotoObjectUrl) URL.revokeObjectURL(exercisePhotoObjectUrl);
+        exercisePhotoFile = file;
+        exercisePhotoObjectUrl = URL.createObjectURL(file);
+        exercisePhotoImg.src = exercisePhotoObjectUrl;
+        exercisePhotoPreview.hidden = false;
+        showExerciseError("");
+      }
+
+      function clearExercisePhoto() {
+        if (exercisePhotoObjectUrl) URL.revokeObjectURL(exercisePhotoObjectUrl);
+        exercisePhotoObjectUrl = "";
+        exercisePhotoFile = null;
+        exercisePhotoInput.value = "";
+        exercisePhotoImg.removeAttribute("src");
+        exercisePhotoPreview.hidden = true;
       }
 
       function renderManualCategories() {
@@ -10627,7 +10772,7 @@
             const feed = document.createElement("button");
             feed.type = "button";
             feed.className = "community-feed-button";
-            feed.textContent = "动态";
+            feed.textContent = "聊天";
             feed.addEventListener("click", () =>
               openCommunityFeed(item.id, item.name)
             );
@@ -10676,7 +10821,7 @@
           );
           renderCommunityItems(communityResultsEl, discovered, {
             emptyText: mineCommunities.length
-              ? "你已经加入搜到的全部社群，可以创建新的，或在我的社群里看动态。"
+              ? "你已经加入搜到的全部社群，可以创建新的，或在我的社群里聊天。"
               : "没有找到社群，换个关键词，或创建一个。",
           });
           renderCommunityItems(communityMineEl, mineCommunities, {
@@ -10718,7 +10863,7 @@
         communityFeedId = communityId;
         communityPostType = "post";
         if (communityFeedTitle) {
-          communityFeedTitle.textContent = `${communityName || "社群"} · 动态`;
+          communityFeedTitle.textContent = `${communityName || "社群"} · 聊天`;
         }
         if (communityFeed) communityFeed.hidden = false;
         if (communityPostContent) communityPostContent.value = "";
@@ -10756,7 +10901,7 @@
           communityPostContent.placeholder =
             communityPostType === "groupbuy"
               ? "拼单说明：为什么要拼、怎么分、在哪里拿…"
-              : "说点什么，比如今天走了多少步、食堂哪个菜好吃…";
+              : "聊聊天，或分享一条减脂经验…";
         }
       }
 
@@ -10803,16 +10948,140 @@
             deadline.textContent = `截止/地点：${post.deadline}`;
             card.appendChild(deadline);
           }
+
+          const footer = document.createElement("div");
+          footer.className = "community-post-footer";
+          const toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = "community-comment-toggle";
+          toggle.textContent = `回复${post.comment_count ? ` ${post.comment_count}` : ""}`;
+          footer.appendChild(toggle);
           if (post.is_mine) {
             const remove = document.createElement("button");
             remove.type = "button";
             remove.className = "community-post-delete";
             remove.textContent = "删除";
             remove.addEventListener("click", () => deleteCommunityPost(post.id));
-            card.appendChild(remove);
+            footer.appendChild(remove);
           }
+          card.appendChild(footer);
+
+          const commentsBox = document.createElement("div");
+          commentsBox.className = "community-comments";
+          commentsBox.hidden = true;
+          toggle.addEventListener("click", () => {
+            const opening = commentsBox.hidden;
+            commentsBox.hidden = !opening;
+            if (opening) loadCommunityComments(post.id, commentsBox);
+          });
+          card.appendChild(commentsBox);
           communityPostList.appendChild(card);
         });
+      }
+
+      async function loadCommunityComments(postId, container) {
+        container.textContent = "";
+        const loading = document.createElement("div");
+        loading.className = "community-comment";
+        loading.textContent = "正在加载回复…";
+        container.appendChild(loading);
+        try {
+          const response = await fetch(
+            `/api/community-posts/${postId}/comments?user_id=${encodeURIComponent(currentUserId)}`,
+            { headers: { Accept: "application/json" } }
+          );
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(
+              typeof data.detail === "string" ? data.detail : "读取回复失败"
+            );
+          }
+          renderCommunityComments(container, postId, data.comments || []);
+        } catch (error) {
+          container.textContent = "";
+          const empty = document.createElement("div");
+          empty.className = "community-comment";
+          empty.textContent = error.message || "暂时读不到回复。";
+          container.appendChild(empty);
+        }
+      }
+
+      function renderCommunityComments(container, postId, comments) {
+        container.textContent = "";
+        comments.forEach((comment) => {
+          const row = document.createElement("div");
+          row.className = "community-comment";
+          const text = document.createElement("span");
+          text.innerHTML = `<strong>${dormEscape(comment.author)}</strong>：${dormEscape(
+            comment.content
+          )}`;
+          row.appendChild(text);
+          if (comment.is_mine) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "community-comment-delete";
+            remove.textContent = "删除";
+            remove.addEventListener("click", async () => {
+              const response = await fetch(
+                `/api/community-comments/${comment.id}?user_id=${encodeURIComponent(
+                  currentUserId
+                )}`,
+                { method: "DELETE" }
+              );
+              if (response.ok) {
+                loadCommunityComments(postId, container);
+              }
+            });
+            row.appendChild(remove);
+          }
+          container.appendChild(row);
+        });
+
+        const form = document.createElement("div");
+        form.className = "community-comment-form";
+        const input = document.createElement("input");
+        input.type = "text";
+        input.maxLength = 300;
+        input.placeholder = "回复一句…";
+        const send = document.createElement("button");
+        send.type = "button";
+        send.textContent = "发送";
+        const submit = async () => {
+          const content = input.value.trim();
+          if (!content) return;
+          send.disabled = true;
+          try {
+            const response = await fetch(
+              `/api/community-posts/${postId}/comments`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json; charset=utf-8" },
+                body: JSON.stringify({ user_id: currentUserId, content }),
+              }
+            );
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              throw new Error(
+                typeof data.detail === "string" ? data.detail : "发送失败"
+              );
+            }
+            input.value = "";
+            await loadCommunityComments(postId, container);
+          } catch (error) {
+            showCommunityPostError(error.message || "发送失败。");
+          } finally {
+            send.disabled = false;
+          }
+        };
+        send.addEventListener("click", submit);
+        input.addEventListener("keydown", (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            submit();
+          }
+        });
+        form.append(input, send);
+        container.appendChild(form);
       }
 
       async function loadCommunityPosts() {
@@ -10888,7 +11157,7 @@
           if (communityPostPrice) communityPostPrice.value = "";
           if (communityPostDeadline) communityPostDeadline.value = "";
           showToast(
-            communityPostType === "groupbuy" ? "拼单发布成功。" : "动态发布成功。",
+            communityPostType === "groupbuy" ? "拼单发布成功。" : "聊天/经验已发布。",
             3000
           );
           await loadCommunityPosts();
@@ -12951,6 +13220,17 @@
           const feeling = document.createElement("p");
           feeling.textContent = entry.feeling || "没有写感受。";
           card.append(top, feeling);
+          if (entry.photo_url) {
+            const photo = document.createElement("img");
+            photo.className = "journal-photo exercise-entry-photo";
+            photo.src = entry.photo_url;
+            photo.alt = "运动照片";
+            photo.loading = "lazy";
+            photo.addEventListener("click", () => {
+              window.open(entry.photo_url, "_blank", "noopener");
+            });
+            card.appendChild(photo);
+          }
           exerciseList.appendChild(card);
         });
       }
@@ -13020,6 +13300,11 @@
         exerciseSave.disabled = true;
         exerciseSave.textContent = "记录中…";
         try {
+          let photoId = null;
+          if (exercisePhotoFile) {
+            const uploaded = await uploadPhoto(exercisePhotoFile);
+            photoId = uploaded.photo_id;
+          }
           const response = await fetch("/api/exercise", {
             method: "POST",
             headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -13031,6 +13316,7 @@
               reps: reps === null ? null : Math.round(reps),
               load_kg: load === null ? null : load,
               feeling: exerciseFeeling.value.trim() || null,
+              photo_id: photoId,
             }),
           });
           const data = await response.json().catch(() => ({}));
@@ -13045,6 +13331,7 @@
           if (exerciseReps) exerciseReps.value = "";
           if (exerciseLoad) exerciseLoad.value = "";
           exerciseFeeling.value = "";
+          clearExercisePhoto();
           syncExerciseChips();
           showToast("这次运动记下来了。", 3200);
           await loadExerciseEntries();
@@ -13195,6 +13482,12 @@
         if (file) setJournalPhoto(file);
       });
       journalPhotoRemove.addEventListener("click", clearJournalPhoto);
+      exercisePhotoPick.addEventListener("click", () => exercisePhotoInput.click());
+      exercisePhotoInput.addEventListener("change", () => {
+        const file = exercisePhotoInput.files && exercisePhotoInput.files[0];
+        if (file) setExercisePhoto(file);
+      });
+      exercisePhotoRemove.addEventListener("click", clearExercisePhoto);
 
       exerciseChips.forEach((button) => {
         button.addEventListener("click", () => {

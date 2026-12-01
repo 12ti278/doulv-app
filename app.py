@@ -2858,6 +2858,18 @@ def init_db() -> None:
 
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS community_post_comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS dorm_custom_recipes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL DEFAULT 'default',
@@ -2899,6 +2911,7 @@ def init_db() -> None:
             ("reps", "INTEGER"),
             ("load_kg", "REAL"),
             ("calories_kcal", "INTEGER"),
+            ("photo_id", "INTEGER"),
         ):
             if column not in exercise_columns:
                 conn.execute(f"ALTER TABLE exercise_logs ADD COLUMN {column} {definition}")
@@ -5522,6 +5535,11 @@ class CommunityPostRequest(BaseModel):
     deadline: str | None = None
 
 
+class CommunityCommentRequest(BaseModel):
+    user_id: str = "default"
+    content: str
+
+
 class CommunityMemberRequest(BaseModel):
     user_id: str = "default"
 
@@ -5550,6 +5568,7 @@ class ExerciseRequest(BaseModel):
     reps: int | None = None
     load_kg: float | None = None
     feeling: str | None = None
+    photo_id: int | None = None
 
 
 class MealUpdateRequest(BaseModel):
@@ -6699,7 +6718,7 @@ def estimate_exercise_calories(
     return int(round(met * 3.5 * max(weight_kg, 30) / 200 * duration_min))
 
 
-def _exercise_entry(row: sqlite3.Row) -> dict:
+def _exercise_entry(row: sqlite3.Row, user_id: str) -> dict:
     return {
         "id": row["id"],
         "exercise": row["exercise"],
@@ -6710,6 +6729,7 @@ def _exercise_entry(row: sqlite3.Row) -> dict:
         "calories_kcal": int(row["calories_kcal"] or 0),
         "feeling": row["feeling"],
         "logged_at": row["logged_at"],
+        "photo_url": photo_url_for(row["photo_id"], user_id),
     }
 
 
@@ -6738,6 +6758,7 @@ def log_exercise(request: ExerciseRequest) -> dict:
     feeling = (request.feeling or "").strip() or None
     if feeling and len(feeling) > 500:
         raise HTTPException(status_code=400, detail="感受最多 500 字")
+    photo_id = request.photo_id
     logged_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     weight_kg = 60.0
@@ -6756,12 +6777,14 @@ def log_exercise(request: ExerciseRequest) -> dict:
 
     try:
         with closing(connect_db()) as conn, conn:
+            if photo_id is not None and not photo_owned_by(conn, photo_id, user_id):
+                raise HTTPException(status_code=400, detail="照片不存在")
             cursor = conn.execute(
                 """
                 INSERT INTO exercise_logs
                     (user_id, exercise, duration_min, sets, reps, load_kg,
-                     calories_kcal, feeling, logged_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     calories_kcal, feeling, logged_at, photo_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -6773,6 +6796,7 @@ def log_exercise(request: ExerciseRequest) -> dict:
                     calories,
                     feeling,
                     logged_at,
+                    photo_id,
                 ),
             )
             entry = {
@@ -6785,6 +6809,7 @@ def log_exercise(request: ExerciseRequest) -> dict:
                 "calories_kcal": calories,
                 "feeling": feeling,
                 "logged_at": logged_at,
+                "photo_url": photo_url_for(photo_id, user_id),
             }
     except sqlite3.Error as exc:
         raise HTTPException(status_code=500, detail=f"运动记录保存失败: {exc}")
@@ -6805,7 +6830,7 @@ def list_exercise(user_id: str = "default", limit: int = 8) -> dict:
             rows = conn.execute(
                 """
                 SELECT id, exercise, duration_min, sets, reps, load_kg,
-                       calories_kcal, feeling, logged_at
+                       calories_kcal, feeling, logged_at, photo_id
                 FROM exercise_logs
                 WHERE user_id = ?
                 ORDER BY logged_at DESC, id DESC
@@ -6828,7 +6853,7 @@ def list_exercise(user_id: str = "default", limit: int = 8) -> dict:
     return {
         "status": "ok",
         "user_id": user_id,
-        "entries": [_exercise_entry(row) for row in rows],
+        "entries": [_exercise_entry(row, user_id) for row in rows],
         "today_count": int(today_count or 0),
     }
 
@@ -7242,6 +7267,7 @@ def _community_post_payload(row: sqlite3.Row, user_id: str) -> dict:
         "created_at": row["created_at"],
         "is_mine": row["user_id"] == user_id,
         "author": "我" if row["user_id"] == user_id else "社群成员",
+        "comment_count": int(row["comment_count"] or 0) if "comment_count" in row.keys() else 0,
     }
 
 
@@ -7259,11 +7285,13 @@ def list_community_posts(community_id: int, user_id: str = "default") -> dict:
                 raise HTTPException(status_code=403, detail="先加入社群才能查看动态")
             rows = conn.execute(
                 """
-                SELECT id, community_id, user_id, post_type, content, item,
-                       price, deadline, created_at
-                FROM community_posts
-                WHERE community_id = ?
-                ORDER BY id DESC
+                SELECT p.id, p.community_id, p.user_id, p.post_type, p.content,
+                       p.item, p.price, p.deadline, p.created_at,
+                       (SELECT COUNT(*) FROM community_post_comments c
+                        WHERE c.post_id = p.id) AS comment_count
+                FROM community_posts p
+                WHERE p.community_id = ?
+                ORDER BY p.id DESC
                 LIMIT 50
                 """,
                 (community_id,),
@@ -7324,9 +7352,11 @@ def create_community_post(community_id: int, request: CommunityPostRequest) -> d
             )
             row = conn.execute(
                 """
-                SELECT id, community_id, user_id, post_type, content, item,
-                       price, deadline, created_at
-                FROM community_posts WHERE id = ?
+                SELECT p.id, p.community_id, p.user_id, p.post_type, p.content,
+                       p.item, p.price, p.deadline, p.created_at,
+                       (SELECT COUNT(*) FROM community_post_comments c
+                        WHERE c.post_id = p.id) AS comment_count
+                FROM community_posts p WHERE p.id = ?
                 """,
                 (cursor.lastrowid,),
             ).fetchone()
@@ -7346,11 +7376,120 @@ def delete_community_post(post_id: int, user_id: str = "default") -> dict:
                 "DELETE FROM community_posts WHERE id = ? AND user_id = ?",
                 (post_id, user_id),
             )
+            conn.execute(
+                "DELETE FROM community_post_comments WHERE post_id = ?",
+                (post_id,),
+            )
     except sqlite3.Error as exc:
         raise HTTPException(status_code=500, detail=f"删除动态失败: {exc}")
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="这条动态不存在或不是你的")
     return {"status": "ok", "deleted": post_id}
+
+
+def _comment_payload(row: sqlite3.Row, user_id: str) -> dict:
+    return {
+        "id": row["id"],
+        "post_id": row["post_id"],
+        "content": row["content"],
+        "created_at": row["created_at"],
+        "is_mine": row["user_id"] == user_id,
+        "author": "我" if row["user_id"] == user_id else "社群成员",
+    }
+
+
+@app.get("/api/community-posts/{post_id}/comments")
+def list_community_comments(post_id: int, user_id: str = "default") -> dict:
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn:
+            post = conn.execute(
+                "SELECT community_id FROM community_posts WHERE id = ?", (post_id,)
+            ).fetchone()
+            if not post:
+                raise HTTPException(status_code=404, detail="动态不存在")
+            member = conn.execute(
+                "SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?",
+                (post["community_id"], user_id),
+            ).fetchone()
+            if not member:
+                raise HTTPException(status_code=403, detail="先加入社群才能聊天")
+            rows = conn.execute(
+                """
+                SELECT id, post_id, user_id, content, created_at
+                FROM community_post_comments
+                WHERE post_id = ?
+                ORDER BY id
+                LIMIT 100
+                """,
+                (post_id,),
+            ).fetchall()
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"读取回复失败: {exc}")
+    return {
+        "status": "ok",
+        "post_id": post_id,
+        "comments": [_comment_payload(row, user_id) for row in rows],
+    }
+
+
+@app.post("/api/community-posts/{post_id}/comments")
+def create_community_comment(post_id: int, request: CommunityCommentRequest) -> dict:
+    user_id = (request.user_id or "default").strip() or "default"
+    content = (request.content or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="回复内容不能为空")
+    if len(content) > 300:
+        raise HTTPException(status_code=400, detail="回复最多 300 字")
+    created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with closing(connect_db()) as conn, conn:
+            post = conn.execute(
+                "SELECT community_id FROM community_posts WHERE id = ?", (post_id,)
+            ).fetchone()
+            if not post:
+                raise HTTPException(status_code=404, detail="动态不存在")
+            member = conn.execute(
+                "SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?",
+                (post["community_id"], user_id),
+            ).fetchone()
+            if not member:
+                raise HTTPException(status_code=403, detail="先加入社群才能聊天")
+            cursor = conn.execute(
+                """
+                INSERT INTO community_post_comments
+                    (post_id, user_id, content, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (post_id, user_id, content, created_at),
+            )
+            row = conn.execute(
+                "SELECT id, post_id, user_id, content, created_at FROM community_post_comments WHERE id = ?",
+                (cursor.lastrowid,),
+            ).fetchone()
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"回复失败: {exc}")
+    return {"status": "ok", "comment": _comment_payload(row, user_id)}
+
+
+@app.delete("/api/community-comments/{comment_id}")
+def delete_community_comment(comment_id: int, user_id: str = "default") -> dict:
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                "DELETE FROM community_post_comments WHERE id = ? AND user_id = ?",
+                (comment_id, user_id),
+            )
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"删除回复失败: {exc}")
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="这条回复不存在或不是你的")
+    return {"status": "ok", "deleted": comment_id}
 
 
 @app.get("/api/export")
@@ -7401,6 +7540,13 @@ def export_user_data(user_id: str = "default") -> dict:
                 dict(row)
                 for row in conn.execute(
                     "SELECT id, community_id, post_type, content, item, price, deadline, created_at FROM community_posts WHERE user_id = ?",
+                    (user_id,),
+                ).fetchall()
+            ]
+            data["community_comments"] = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT id, post_id, content, created_at FROM community_post_comments WHERE user_id = ?",
                     (user_id,),
                 ).fetchall()
             ]
