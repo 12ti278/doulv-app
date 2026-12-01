@@ -7347,6 +7347,15 @@ def create_community_post(community_id: int, request: CommunityPostRequest) -> d
             status_code=400,
             detail="拼单只能发布减脂相关的食材、低卡食品、健身用品或健康餐",
         )
+    if (
+        post_type == "post"
+        and request.photo_id is not None
+        and not is_fat_loss_groupbuy(item, content)
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="带照片的聊天/经验需要和减脂、饮食或运动相关，并写一句说明",
+        )
     if len(content) > 500 or len(item) > 80:
         raise HTTPException(status_code=400, detail="内容太长了")
     price = request.price
