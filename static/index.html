@@ -5444,6 +5444,16 @@
       margin-bottom: 2px;
     }
 
+    .exercise-grid-three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .exercise-head-note {
+      color: var(--muted);
+      font-size: 9.5px;
+      white-space: nowrap;
+    }
+
     .exercise-grid .form-row {
       margin-bottom: 10px;
     }
@@ -6178,6 +6188,7 @@
 
     <div class="records-switch" role="tablist" aria-label="记录类型">
       <button type="button" data-subpage="journal">手记</button>
+      <button type="button" data-subpage="exercise">运动</button>
       <button type="button" data-subpage="plan" class="active">计划</button>
       <button type="button" data-subpage="dorm">宿舍餐</button>
     </div>
@@ -6237,6 +6248,7 @@
 
     <div class="records-switch" role="tablist" aria-label="记录类型">
       <button type="button" data-subpage="journal" class="active">手记</button>
+      <button type="button" data-subpage="exercise">运动</button>
       <button type="button" data-subpage="plan">计划</button>
       <button type="button" data-subpage="dorm">宿舍餐</button>
     </div>
@@ -6292,13 +6304,32 @@
       <div id="meal-manage-list"></div>
     </div>
 
+
+  </section>
+
+  <section class="app-page page-exercise" id="page-exercise" hidden>
+    <header class="page-head">
+      <div class="page-title">
+        <span class="page-eyebrow">MOVE · SETS · REPS</span>
+        <h1>运动记录</h1>
+      </div>
+      <span class="page-date" id="exercise-date"></span>
+    </header>
+
+    <div class="records-switch" role="tablist" aria-label="记录类型">
+      <button type="button" data-subpage="journal">手记</button>
+      <button type="button" data-subpage="exercise" class="active">运动</button>
+      <button type="button" data-subpage="plan">计划</button>
+      <button type="button" data-subpage="dorm">宿舍餐</button>
+    </div>
+
     <article class="journal-card exercise-card">
       <div class="exercise-head">
         <div>
           <p class="dorm-kicker">MOVE · HOW IT FELT</p>
           <h3>今天练了什么</h3>
         </div>
-        <span id="exercise-date"></span>
+        <span class="exercise-head-note">热量为估算</span>
       </div>
 
       <div class="mood-chips exercise-chips" id="exercise-chips">
@@ -6321,6 +6352,21 @@
         </div>
       </div>
 
+      <div class="exercise-grid exercise-grid-three">
+        <div class="form-row">
+          <label for="exercise-sets">组数（可选）</label>
+          <input id="exercise-sets" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="4">
+        </div>
+        <div class="form-row">
+          <label for="exercise-reps">每组次数（可选）</label>
+          <input id="exercise-reps" type="number" min="0" max="1000" step="1" inputmode="numeric" placeholder="12">
+        </div>
+        <div class="form-row">
+          <label for="exercise-load">负重 kg（可选）</label>
+          <input id="exercise-load" type="number" min="0" max="500" step="0.5" inputmode="decimal" placeholder="20">
+        </div>
+      </div>
+
       <label class="journal-label" for="exercise-feeling">练完的感受</label>
       <textarea id="exercise-feeling" rows="3" maxlength="500" placeholder="比如：腿有点抖，但心情很好；今天比上次多做了两个…"></textarea>
 
@@ -6329,7 +6375,7 @@
     </article>
 
     <div class="journal-recent">
-      <h3>最近运动</h3>
+      <h3>最近运动 · 消耗估算</h3>
       <div id="exercise-list"></div>
     </div>
   </section>
@@ -6345,6 +6391,7 @@
 
     <div class="records-switch" role="tablist" aria-label="记录类型">
       <button type="button" data-subpage="journal">手记</button>
+      <button type="button" data-subpage="exercise">运动</button>
       <button type="button" data-subpage="plan">计划</button>
       <button type="button" data-subpage="dorm" class="active">宿舍餐</button>
     </div>
@@ -7591,6 +7638,7 @@
       const pagePlan = $("page-plan");
       const pageJournal = $("page-journal");
       const pageDorm = $("page-dorm");
+      const pageExercise = $("page-exercise");
       const pageCommunity = $("page-community");
       const dormSeasonEl = $("dorm-season");
       const dormAppliancesEl = $("dorm-appliances");
@@ -7755,6 +7803,9 @@
       );
       const exerciseName = $("exercise-name");
       const exerciseDuration = $("exercise-duration");
+      const exerciseSets = $("exercise-sets");
+      const exerciseReps = $("exercise-reps");
+      const exerciseLoad = $("exercise-load");
       const exerciseFeeling = $("exercise-feeling");
       const exerciseSave = $("exercise-save");
       const exerciseError = $("exercise-error");
@@ -9963,6 +10014,7 @@
         if (
           savedSubPage === "plan" ||
           savedSubPage === "journal" ||
+          savedSubPage === "exercise" ||
           savedSubPage === "dorm"
         ) {
           recordSubPage = savedSubPage;
@@ -10066,6 +10118,7 @@
         let target = [
           "chat",
           "journal",
+          "exercise",
           "plan",
           "dorm",
           "community",
@@ -10075,7 +10128,12 @@
           ? page
           : "chat";
         if (target === "records") target = recordSubPage;
-        if (target === "journal" || target === "plan" || target === "dorm") {
+        if (
+          target === "journal" ||
+          target === "exercise" ||
+          target === "plan" ||
+          target === "dorm"
+        ) {
           recordSubPage = target;
           try {
             localStorage.setItem("doulv_record_subpage", target);
@@ -10090,10 +10148,14 @@
         pagePlan.hidden = target !== "plan";
         pageJournal.hidden = target !== "journal";
         pageDorm.hidden = target !== "dorm";
+        pageExercise.hidden = target !== "exercise";
         pageCommunity.hidden = target !== "community";
 
         const tabPage =
-          target === "journal" || target === "plan" || target === "dorm"
+          target === "journal" ||
+          target === "exercise" ||
+          target === "plan" ||
+          target === "dorm"
             ? "records"
             : target;
         tabButtons.forEach((button) => {
@@ -10110,6 +10172,7 @@
         if (target === "profile") refreshProfilePage();
         if (target === "plan") refreshPlanPage();
         if (target === "journal") refreshJournalPage();
+        if (target === "exercise") refreshExercisePage();
         if (target === "dorm") refreshDormPage();
         if (target === "community") refreshCommunityPage();
 
@@ -10122,7 +10185,9 @@
                 ? pageJournal
                 : target === "dorm"
                   ? pageDorm
-                  : target === "community"
+                  : target === "exercise"
+                    ? pageExercise
+                    : target === "community"
                     ? pageCommunity
                     : null;
         if (pageNode) pageNode.scrollTop = 0;
@@ -10978,7 +11043,7 @@
       };
       const DORM_REGION_GROUPS = [
         {
-          label: "全国与城市等级",
+          label: "不指定具体城市",
           options: [
             "全国",
             "一线城市",
@@ -10992,16 +11057,31 @@
           ],
         },
         {
-          label: "具体城市",
+          label: "一线城市",
+          options: ["北京", "上海", "广州", "深圳"],
+        },
+        {
+          label: "新一线城市",
           options: [
-            "北京", "上海", "广州", "深圳", "杭州", "南京", "苏州", "宁波",
-            "无锡", "温州", "金华", "天津", "石家庄", "太原", "呼和浩特",
-            "唐山", "沈阳", "大连", "长春", "哈尔滨", "成都", "重庆", "武汉",
-            "长沙", "郑州", "洛阳", "西安", "兰州", "西宁", "银川",
-            "乌鲁木齐", "合肥", "福州", "厦门", "南昌", "济南", "青岛",
-            "南宁", "海口", "贵阳", "昆明", "拉萨", "珠海", "佛山", "东莞",
-            "惠州", "泉州", "烟台", "徐州", "香港", "澳门",
+            "成都", "杭州", "重庆", "武汉", "苏州", "西安", "南京", "长沙",
+            "天津", "郑州", "东莞", "青岛", "昆明", "合肥", "佛山", "宁波",
           ],
+        },
+        {
+          label: "二线城市",
+          options: [
+            "沈阳", "济南", "无锡", "厦门", "福州", "温州", "大连", "哈尔滨",
+            "长春", "泉州", "石家庄", "南宁", "金华", "贵阳", "南昌", "珠海",
+            "惠州", "烟台", "徐州", "海口", "乌鲁木齐", "兰州", "太原", "唐山",
+          ],
+        },
+        {
+          label: "三线及以下",
+          options: ["呼和浩特", "洛阳", "西宁", "银川", "拉萨"],
+        },
+        {
+          label: "港澳",
+          options: ["香港", "澳门"],
         },
       ];
 
@@ -12842,8 +12922,19 @@
           const meta = document.createElement("span");
           meta.className = "exercise-meta";
           const bits = [];
+          if (Number(entry.sets) > 0 || Number(entry.reps) > 0) {
+            bits.push(
+              `${Number(entry.sets) || 0} 组 × ${Number(entry.reps) || 0} 次`
+            );
+          }
           if (Number(entry.duration_min) > 0) {
             bits.push(`${Number(entry.duration_min)} 分钟`);
+          }
+          if (Number(entry.calories_kcal) > 0) {
+            bits.push(`约 ${Number(entry.calories_kcal)} kcal`);
+          }
+          if (Number(entry.load_kg) > 0) {
+            bits.push(`负重 ${Number(entry.load_kg)} kg`);
           }
           const when = new Date(String(entry.logged_at || "").replace(" ", "T"));
           if (!Number.isNaN(when.getTime())) {
@@ -12898,6 +12989,33 @@
             return;
           }
         }
+        let sets = null;
+        if (exerciseSets.value.trim()) {
+          sets = Number(exerciseSets.value);
+          if (!Number.isFinite(sets) || sets < 0 || sets > 100) {
+            showExerciseError("组数需在 0-100 之间。");
+            exerciseSets.focus();
+            return;
+          }
+        }
+        let reps = null;
+        if (exerciseReps.value.trim()) {
+          reps = Number(exerciseReps.value);
+          if (!Number.isFinite(reps) || reps < 0 || reps > 1000) {
+            showExerciseError("每组次数需在 0-1000 之间。");
+            exerciseReps.focus();
+            return;
+          }
+        }
+        let load = null;
+        if (exerciseLoad.value.trim()) {
+          load = Number(exerciseLoad.value);
+          if (!Number.isFinite(load) || load < 0) {
+            showExerciseError("负重不能为负数。");
+            exerciseLoad.focus();
+            return;
+          }
+        }
         showExerciseError("");
         exerciseSave.disabled = true;
         exerciseSave.textContent = "记录中…";
@@ -12909,6 +13027,9 @@
               user_id: currentUserId,
               exercise: name,
               duration_min: duration === null ? null : Math.round(duration),
+              sets: sets === null ? null : Math.round(sets),
+              reps: reps === null ? null : Math.round(reps),
+              load_kg: load === null ? null : load,
               feeling: exerciseFeeling.value.trim() || null,
             }),
           });
@@ -12920,6 +13041,9 @@
           }
           exerciseName.value = "";
           exerciseDuration.value = "";
+          if (exerciseSets) exerciseSets.value = "";
+          if (exerciseReps) exerciseReps.value = "";
+          if (exerciseLoad) exerciseLoad.value = "";
           exerciseFeeling.value = "";
           syncExerciseChips();
           showToast("这次运动记下来了。", 3200);
@@ -12940,12 +13064,15 @@
 
       function refreshJournalPage() {
         journalDate.textContent = formatDateCN(new Date());
-        if (exerciseDate) exerciseDate.textContent = formatDateCN(new Date());
         syncMoodChips();
-        syncExerciseChips();
         loadJournalEntries();
-        loadExerciseEntries();
         loadMealManage();
+      }
+
+      function refreshExercisePage() {
+        if (exerciseDate) exerciseDate.textContent = formatDateCN(new Date());
+        syncExerciseChips();
+        loadExerciseEntries();
       }
 
       async function saveJournalEntry() {

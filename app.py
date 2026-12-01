@@ -2891,6 +2891,18 @@ def init_db() -> None:
             """
         )
 
+        exercise_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(exercise_logs)")
+        }
+        for column, definition in (
+            ("sets", "INTEGER"),
+            ("reps", "INTEGER"),
+            ("load_kg", "REAL"),
+            ("calories_kcal", "INTEGER"),
+        ):
+            if column not in exercise_columns:
+                conn.execute(f"ALTER TABLE exercise_logs ADD COLUMN {column} {definition}")
+
         conn.execute(
             """
             CREATE TABLE IF NOT EXISTS photos (
@@ -5534,6 +5546,9 @@ class ExerciseRequest(BaseModel):
     user_id: str = "default"
     exercise: str
     duration_min: int | None = None
+    sets: int | None = None
+    reps: int | None = None
+    load_kg: float | None = None
     feeling: str | None = None
 
 
@@ -6656,11 +6671,43 @@ def get_photo(photo_id: int, user_id: str = "default") -> FileResponse:
     )
 
 
+EXERCISE_METS = {
+    "力量": 5.0,
+    "跑": 8.3,
+    "快走": 4.3,
+    "走": 3.5,
+    "瑜伽": 2.5,
+    "球": 6.0,
+    "拉伸": 2.0,
+}
+
+
+def exercise_met(name: str) -> float:
+    text = str(name or "")
+    for keyword, met in EXERCISE_METS.items():
+        if keyword in text:
+            return met
+    return 5.0
+
+
+def estimate_exercise_calories(
+    name: str, duration_min: int | None, weight_kg: float
+) -> int:
+    if not duration_min or duration_min <= 0:
+        return 0
+    met = exercise_met(name)
+    return int(round(met * 3.5 * max(weight_kg, 30) / 200 * duration_min))
+
+
 def _exercise_entry(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
         "exercise": row["exercise"],
         "duration_min": row["duration_min"],
+        "sets": int(row["sets"] or 0),
+        "reps": int(row["reps"] or 0),
+        "load_kg": round(float(row["load_kg"]), 1) if row["load_kg"] is not None else None,
+        "calories_kcal": int(row["calories_kcal"] or 0),
         "feeling": row["feeling"],
         "logged_at": row["logged_at"],
     }
@@ -6679,25 +6726,63 @@ def log_exercise(request: ExerciseRequest) -> dict:
     if duration is not None:
         if not 0 <= int(duration) <= 600:
             raise HTTPException(status_code=400, detail="时长需在 0-600 分钟之间")
+    sets = request.sets
+    if sets is not None and not 0 <= int(sets) <= 100:
+        raise HTTPException(status_code=400, detail="组数需在 0-100 之间")
+    reps = request.reps
+    if reps is not None and not 0 <= int(reps) <= 1000:
+        raise HTTPException(status_code=400, detail="每组次数需在 0-1000 之间")
+    load = request.load_kg
+    if load is not None and (not math.isfinite(float(load)) or float(load) < 0):
+        raise HTTPException(status_code=400, detail="负重不能为负数")
     feeling = (request.feeling or "").strip() or None
     if feeling and len(feeling) > 500:
         raise HTTPException(status_code=400, detail="感受最多 500 字")
     logged_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    weight_kg = 60.0
+    try:
+        with closing(connect_db()) as conn:
+            ensure_budget_row(conn, user_id)
+            budget = fetch_budget(conn, user_id)
+            if budget and "weight_kg" in budget.keys() and budget["weight_kg"]:
+                weight_kg = float(budget["weight_kg"])
+    except Exception:
+        pass
+    if (duration is None or int(duration) == 0) and sets and reps:
+        # 没有填时长时，按力量训练 1 组约 1.5 分钟做一个保守估算。
+        duration = max(5, int(round(float(sets) * 1.5)))
+    calories = estimate_exercise_calories(exercise, duration, weight_kg)
 
     try:
         with closing(connect_db()) as conn, conn:
             cursor = conn.execute(
                 """
                 INSERT INTO exercise_logs
-                    (user_id, exercise, duration_min, feeling, logged_at)
-                VALUES (?, ?, ?, ?, ?)
+                    (user_id, exercise, duration_min, sets, reps, load_kg,
+                     calories_kcal, feeling, logged_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (user_id, exercise, duration, feeling, logged_at),
+                (
+                    user_id,
+                    exercise,
+                    duration,
+                    None if sets is None else int(sets),
+                    None if reps is None else int(reps),
+                    None if load is None else round(float(load), 1),
+                    calories,
+                    feeling,
+                    logged_at,
+                ),
             )
             entry = {
                 "id": cursor.lastrowid,
                 "exercise": exercise,
                 "duration_min": duration,
+                "sets": int(sets or 0),
+                "reps": int(reps or 0),
+                "load_kg": None if load is None else round(float(load), 1),
+                "calories_kcal": calories,
                 "feeling": feeling,
                 "logged_at": logged_at,
             }
@@ -6719,7 +6804,8 @@ def list_exercise(user_id: str = "default", limit: int = 8) -> dict:
         with closing(connect_db()) as conn:
             rows = conn.execute(
                 """
-                SELECT id, exercise, duration_min, feeling, logged_at
+                SELECT id, exercise, duration_min, sets, reps, load_kg,
+                       calories_kcal, feeling, logged_at
                 FROM exercise_logs
                 WHERE user_id = ?
                 ORDER BY logged_at DESC, id DESC
