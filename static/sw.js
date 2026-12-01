@@ -1,7 +1,7 @@
 /* 豆绿减脂搭子 PWA service worker
  * 静态资源可离线打开；聊天与实时数据始终优先请求网络。
  */
-const CACHE_NAME = "doulv-shell-v19";
+const CACHE_NAME = "doulv-shell-v20";
 // 只缓存离线快照与周趋势；聊天、密钥等实时接口绝不落盘。
 const CACHEABLE_API = new Set(["/api/offline-data", "/api/trends"]);
 const APP_SHELL = [

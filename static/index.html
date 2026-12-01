@@ -4480,6 +4480,401 @@
       text-align: center;
     }
 
+    /* ---------- 社群页面 ---------- */
+    .page-community {
+      position: relative;
+    }
+
+    .community-hero {
+      position: relative;
+      min-height: 126px;
+      margin-bottom: 14px;
+      overflow: hidden;
+      border-radius: 24px;
+      border: 1px solid rgba(var(--accent), 0.16);
+      background: rgba(var(--surface-rgb), 0.72);
+    }
+
+    #community-p5 {
+      position: absolute;
+      inset: 0;
+      opacity: 0.9;
+    }
+
+    #community-p5 canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .community-hero-copy {
+      position: relative;
+      z-index: 1;
+      padding: 20px 18px;
+    }
+
+    .community-hero-eyebrow {
+      margin: 0 0 5px;
+      color: var(--accent-deep);
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+    }
+
+    .community-hero-copy strong {
+      display: block;
+      color: var(--ink);
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+
+    .community-hero-copy p:last-child {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .community-page-card {
+      padding: 15px;
+      border-radius: 24px;
+      border: 1px solid rgba(var(--accent), 0.14);
+      background: rgba(var(--surface-rgb), 0.8);
+      box-shadow: 0 10px 28px rgba(70, 64, 50, 0.05);
+    }
+
+    .community-feed {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px dashed rgba(var(--accent), 0.2);
+    }
+
+    .community-feed-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+
+    .community-feed-head h3 {
+      margin: 0;
+      font-size: 15px;
+    }
+
+    .community-post-compose {
+      padding: 11px;
+      border-radius: 16px;
+      background: rgba(var(--accent), 0.06);
+      border: 1px solid rgba(var(--accent), 0.13);
+      margin-bottom: 11px;
+    }
+
+    .community-post-type {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 7px;
+    }
+
+    .community-post-type button {
+      border: 0;
+      border-radius: 999px;
+      padding: 5px 10px;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 10.5px;
+      cursor: pointer;
+    }
+
+    .community-post-type button.active {
+      background: rgba(var(--surface-rgb), 0.9);
+      color: var(--accent-deep);
+      font-weight: 700;
+    }
+
+    .community-post-compose textarea,
+    .community-post-compose input {
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 6px;
+      padding: 9px 10px;
+      border: 1px solid rgba(80, 100, 86, 0.12);
+      border-radius: 11px;
+      outline: none;
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .community-groupbuy-fields {
+      display: grid;
+      gap: 6px;
+    }
+
+    .community-post-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .community-post-actions .primary-button {
+      flex: 0 0 auto;
+      width: auto;
+      height: 34px;
+      padding: 0 12px;
+      font-size: 11px;
+    }
+
+    .community-post-actions .api-error {
+      flex: 1;
+      margin: 0;
+    }
+
+    .community-post-item {
+      padding: 10px 11px;
+      margin-bottom: 6px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.82);
+    }
+
+    .community-post-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 9.5px;
+    }
+
+    .community-post-top strong {
+      color: var(--accent-deep);
+      font-size: 10px;
+    }
+
+    .community-post-item p {
+      margin: 5px 0 0;
+      color: var(--ink-soft);
+      font-size: 11.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+
+    .community-post-price {
+      color: var(--accent-deep);
+      font-weight: 700;
+      font-size: 10.5px;
+    }
+
+    .community-post-delete {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .community-feed-button {
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 9px;
+      background: rgba(var(--accent), 0.1);
+      color: var(--accent-deep);
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* ---------- 功能状态 ---------- */
+    .feature-status-list {
+      display: grid;
+      gap: 7px;
+      margin: 11px 0 12px;
+    }
+
+    .feature-status-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+
+    .feature-status-item strong {
+      display: block;
+      color: var(--ink);
+      font-size: 11.5px;
+    }
+
+    .feature-status-item span:not(.feature-badge) {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 9.5px;
+      line-height: 1.45;
+    }
+
+    .feature-badge {
+      flex: 0 0 auto;
+      padding: 3px 7px;
+      border-radius: 999px;
+      font-size: 9px;
+      white-space: nowrap;
+    }
+
+    .feature-badge.on {
+      background: rgba(var(--accent), 0.13);
+      color: var(--accent-deep);
+    }
+
+    .feature-badge.wait {
+      background: rgba(217, 180, 94, 0.16);
+      color: #8a6d2f;
+    }
+
+    .feature-badge.off {
+      background: rgba(190, 110, 95, 0.1);
+      color: #a45c50;
+    }
+
+    /* ---------- 记录管理 / 编辑 ---------- */
+    .record-manage {
+      margin-top: 14px;
+      padding: 14px 15px;
+      border-radius: 20px;
+      border: 1px solid rgba(var(--accent), 0.14);
+      background: rgba(var(--surface-rgb), 0.78);
+    }
+
+    .record-manage-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 9px;
+    }
+
+    .record-manage-head h3 {
+      margin: 0;
+      font-size: 15px;
+    }
+
+    .record-manage-head > span {
+      color: var(--muted);
+      font-size: 10px;
+    }
+
+    .record-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 0;
+      border-top: 1px solid rgba(var(--accent), 0.09);
+    }
+
+    .record-item:first-child {
+      border-top: 0;
+    }
+
+    .record-item-main {
+      min-width: 0;
+    }
+
+    .record-item-main strong {
+      display: block;
+      color: var(--ink);
+      font-size: 12px;
+    }
+
+    .record-item-meta {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.45;
+    }
+
+    .record-item-actions {
+      display: flex;
+      flex: 0 0 auto;
+      gap: 5px;
+    }
+
+    .record-action {
+      border: 1px solid rgba(var(--accent), 0.2);
+      border-radius: 999px;
+      padding: 4px 8px;
+      background: rgba(var(--accent), 0.08);
+      color: var(--accent-deep);
+      font-family: inherit;
+      font-size: 10px;
+      cursor: pointer;
+    }
+
+    .record-action.danger {
+      border-color: rgba(190, 110, 95, 0.2);
+      background: rgba(190, 110, 95, 0.08);
+      color: #a45c50;
+    }
+
+    .record-action:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .weight-history {
+      margin: 4px 0 12px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .record-edit-card textarea {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid rgba(80, 100, 86, 0.12);
+      border-radius: 13px;
+      outline: none;
+      resize: vertical;
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .record-edit-card select {
+      width: 100%;
+      height: 43px;
+      padding: 0 10px;
+      border: 1px solid rgba(80, 100, 86, 0.12);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.8);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .record-edit-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .record-edit-row .form-row {
+      margin-bottom: 9px;
+    }
+
     /* ---------- 学校社群 ---------- */
     .community-entry-card {
       display: flex;
@@ -5620,6 +6015,7 @@
 
       <div class="quick-bar" id="quick-bar" aria-label="快捷指令">
         <button type="button" class="quick-chip" id="manual-chip" data-action="manual">手动记一餐</button>
+        <button type="button" class="quick-chip" id="voice-chip" data-action="voice">语音说一句</button>
         <button type="button" class="quick-chip" id="saving-chip" data-action="saving">省钱建议</button>
         <button type="button" class="quick-chip" id="science-chip" data-action="science">每日科普</button>
         <button type="button" class="quick-chip" data-message="查余额">查余额</button>
@@ -5733,16 +6129,6 @@
       </div>
     </article>
 
-    <article class="community-entry-card">
-      <div class="community-entry-icon" aria-hidden="true">社</div>
-      <div class="community-entry-text">
-        <p class="community-entry-eyebrow">SCHOOL COMMUNITY</p>
-        <strong>学校社群</strong>
-        <p>找同校搭子，拼饭、互相监督、一起坚持。</p>
-      </div>
-      <button class="profile-dark-btn community-entry-button" id="community-open" type="button">进入</button>
-    </article>
-
     <div class="settings-card">
       <div class="setting-row">
         <span>目标模式</span>
@@ -5769,6 +6155,9 @@
       <button class="setting-link" id="profile-science" type="button">每日科普 <span>→</span></button>
       <button class="setting-link" id="profile-growth" type="button">成长等级 <span id="profile-level">Lv.1</span></button>
       <button class="setting-link" id="profile-api" type="button">API Key 与设置 <span>→</span></button>
+      <button class="setting-link" id="feature-status-button" type="button">功能状态 <span>查看</span></button>
+      <button class="setting-link" id="switch-account-button" type="button">切换本机账号 <span>本地</span></button>
+      <button class="setting-link" id="export-data-button" type="button">导出数据 <span>JSON</span></button>
     </div>
   </section>
 
@@ -5822,6 +6211,17 @@
     </div>
 
     <div class="day-detail" id="day-detail">点日历里的某一天，看当天的热量和花费。</div>
+
+    <div class="record-manage">
+      <div class="record-manage-head">
+        <div>
+          <p class="dorm-kicker">PLANNED · EDITABLE</p>
+          <h3>今天的计划</h3>
+        </div>
+        <span id="plan-manage-count"></span>
+      </div>
+      <div id="plan-manage-list"></div>
+    </div>
 
     <div class="phase-list" id="phase-list"></div>
   </section>
@@ -5879,6 +6279,17 @@
     <div class="journal-recent">
       <h3>最近</h3>
       <div id="journal-list"></div>
+    </div>
+
+    <div class="record-manage">
+      <div class="record-manage-head">
+        <div>
+          <p class="dorm-kicker">TODAY · EDITABLE</p>
+          <h3>今日饮食记录</h3>
+        </div>
+        <span id="meal-manage-count"></span>
+      </div>
+      <div id="meal-manage-list"></div>
     </div>
 
     <article class="journal-card exercise-card">
@@ -6018,6 +6429,7 @@
         <input id="weight-input" type="number" min="25" max="300" step="0.1" inputmode="decimal" placeholder="55.4">
       </div>
       <p class="api-error" id="weight-error" role="alert"></p>
+      <div class="weight-history" id="weight-history"></div>
       <div class="api-actions">
         <button class="ghost-button" id="weight-cancel" type="button">取消</button>
         <button class="primary-button" id="weight-save" type="button">保存体重</button>
@@ -6158,13 +6570,25 @@
     </div>
   </section>
 
-  <section class="api-modal" id="community-modal" hidden role="dialog" aria-modal="true" aria-labelledby="community-title">
-    <div class="api-card community-card">
-      <button class="modal-close" id="community-close" type="button" aria-label="关闭">×</button>
-      <p class="eyebrow">SCHOOL COMMUNITY</p>
-      <h2 id="community-title">学校社群</h2>
-      <p class="api-sub">按学校、校区或社群名搜索；创建后会自动加入。成员只会看到社群名和人数。</p>
+  <section class="app-page page-community" id="page-community" hidden>
+    <header class="page-head">
+      <div class="page-title">
+        <span class="page-eyebrow">CAMPUS · COMMUNITY</span>
+        <h1>学校社群</h1>
+      </div>
+      <span class="page-date" id="community-date"></span>
+    </header>
 
+    <div class="community-hero">
+      <div id="community-p5" aria-hidden="true"></div>
+      <div class="community-hero-copy">
+        <p class="community-hero-eyebrow">FIND YOUR PEOPLE</p>
+        <strong>同校、同校区、同一段减脂路</strong>
+        <p>搜索社群、创建社群、加入后看动态和拼单。</p>
+      </div>
+    </div>
+
+    <div class="community-page-card">
       <div class="community-search-row">
         <input id="community-search" type="search" maxlength="60" placeholder="搜学校、校区或社群名" autocomplete="off">
         <button class="primary-button" id="community-search-button" type="button">搜索</button>
@@ -6204,6 +6628,35 @@
         <div id="community-results"></div>
       </section>
 
+      <section class="community-feed" id="community-feed" hidden>
+        <div class="community-feed-head">
+          <div>
+            <p class="dorm-kicker">FEED · GROUP BUY</p>
+            <h3 id="community-feed-title">社群动态</h3>
+          </div>
+          <button class="record-action" id="community-feed-close" type="button">收起</button>
+        </div>
+
+        <div class="community-post-compose">
+          <div class="community-post-type" id="community-post-type" role="group" aria-label="动态类型">
+            <button type="button" data-post-type="post" class="active">发动态</button>
+            <button type="button" data-post-type="groupbuy">拼单</button>
+          </div>
+          <textarea id="community-post-content" rows="2" maxlength="500" placeholder="说点什么，或者写拼单说明…"></textarea>
+          <div class="community-groupbuy-fields" id="community-groupbuy-fields" hidden>
+            <input id="community-post-item" type="text" maxlength="80" placeholder="拼什么，比如：整箱牛奶">
+            <input id="community-post-price" type="number" min="0" step="0.5" placeholder="预计每人多少钱">
+            <input id="community-post-deadline" type="text" maxlength="80" placeholder="截止/地点，比如：周三晚 操场">
+          </div>
+          <div class="community-post-actions">
+            <span id="community-post-error" class="api-error" role="alert"></span>
+            <button class="primary-button" id="community-post-submit" type="button">发布</button>
+          </div>
+        </div>
+
+        <div id="community-post-list"></div>
+      </section>
+
       <p class="api-error" id="community-error" role="alert"></p>
     </div>
   </section>
@@ -6222,6 +6675,44 @@
     </div>
   </section>
 
+  <section class="api-modal" id="record-edit-modal" hidden role="dialog" aria-modal="true" aria-labelledby="record-edit-title">
+    <div class="api-card record-edit-card">
+      <button class="modal-close" id="record-edit-close" type="button" aria-label="关闭">×</button>
+      <p class="eyebrow">EDIT · LOCAL DATA</p>
+      <h2 id="record-edit-title">编辑记录</h2>
+      <p class="api-sub">修改后立即保存到本地数据库。</p>
+      <div id="record-edit-fields"></div>
+      <p class="api-error" id="record-edit-error" role="alert"></p>
+      <div class="api-actions">
+        <button class="ghost-button" id="record-edit-cancel" type="button">取消</button>
+        <button class="primary-button" id="record-edit-save" type="button">保存修改</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="api-modal" id="feature-status-modal" hidden role="dialog" aria-modal="true" aria-labelledby="feature-status-title">
+    <div class="api-card">
+      <button class="modal-close" id="feature-status-close" type="button" aria-label="关闭">×</button>
+      <p class="eyebrow">FEATURE STATUS · LOCAL BUILD</p>
+      <h2 id="feature-status-title">功能状态</h2>
+      <p class="api-sub">当前版本做了什么、没做什么，都在这里写清楚，不留假按钮。</p>
+      <div class="feature-status-list">
+        <div class="feature-status-item"><div><strong>餐食 / 手记 / 计划 / 体重 编辑删除</strong><span>本地 SQLite 持久化</span></div><span class="feature-badge on">已接入</span></div>
+        <div class="feature-status-item"><div><strong>AI 搭子 / 工具调用 / AI 食谱</strong><span>DeepSeek，额度耗尽会提示充值</span></div><span class="feature-badge on">已接入</span></div>
+        <div class="feature-status-item"><div><strong>宿舍餐 / 地区价格 / 社群</strong><span>本地数据与搜索</span></div><span class="feature-badge on">已接入</span></div>
+        <div class="feature-status-item"><div><strong>语音输入</strong><span>依赖浏览器 Web Speech，桌面环境可能不支持</span></div><span class="feature-badge" id="feature-voice-badge">检测中</span></div>
+        <div class="feature-status-item"><div><strong>拍照识图</strong><span>需要配置视觉 API；不配置会转手动记录</span></div><span class="feature-badge wait">需配置</span></div>
+        <div class="feature-status-item"><div><strong>数据导出</strong><span>JSON 备份，含个人记录与照片索引</span></div><span class="feature-badge on">已接入</span></div>
+        <div class="feature-status-item"><div><strong>本机账号切换</strong><span>按昵称隔离本地数据，不带云端登录</span></div><span class="feature-badge on">已接入</span></div>
+        <div class="feature-status-item"><div><strong>云同步</strong><span>需要额外服务器账号体系，当前未接入</span></div><span class="feature-badge off">未接入</span></div>
+        <div class="feature-status-item"><div><strong>社群发帖 / 拼单</strong><span>加入社群后可发动态、拼单、删除自己的内容</span></div><span class="feature-badge on">已接入</span></div>
+      </div>
+      <div class="api-actions">
+        <button class="primary-button" id="feature-status-ok" type="button">知道了</button>
+      </div>
+    </div>
+  </section>
+
   <nav class="tabbar" id="tabbar" aria-label="主导航">
     <button type="button" data-page="chat" class="active">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -6236,6 +6727,16 @@
       </svg>
       <span>记录</span>
     </button>
+    <button type="button" data-page="community">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="9" cy="8" r="3"></circle>
+        <circle cx="17" cy="9.5" r="2.3"></circle>
+        <path d="M3.8 19c.6-3.2 2.9-5 5.2-5s4.6 1.8 5.2 5"></path>
+        <path d="M14.5 19c.3-2.2 1.6-3.6 3.5-3.6 1.5 0 2.6.9 3 2.6"></path>
+      </svg>
+      <span>社群</span>
+    </button>
+
     <button type="button" data-page="profile">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="8.5" r="3.5"></circle>
@@ -7090,6 +7591,7 @@
       const pagePlan = $("page-plan");
       const pageJournal = $("page-journal");
       const pageDorm = $("page-dorm");
+      const pageCommunity = $("page-community");
       const dormSeasonEl = $("dorm-season");
       const dormAppliancesEl = $("dorm-appliances");
       const dormBudgetEl = $("dorm-budget");
@@ -7159,8 +7661,26 @@
       const profileLogWeight = $("profile-log-weight");
       const profileFullPlan = $("profile-full-plan");
       const communityOpenButton = $("community-open");
-      const communityModal = $("community-modal");
+      const communityModal = $("page-community");
       const communityClose = $("community-close");
+      const communityPage = $("page-community");
+      const communityP5Host = $("community-p5");
+      const communityFeed = $("community-feed");
+      const communityFeedTitle = $("community-feed-title");
+      const communityFeedClose = $("community-feed-close");
+      const communityPostTypeEl = $("community-post-type");
+      const communityPostTypeButtons = Array.from(
+        communityPostTypeEl ? communityPostTypeEl.querySelectorAll("button[data-post-type]") : []
+      );
+      const communityPostContent = $("community-post-content");
+      const communityGroupbuyFields = $("community-groupbuy-fields");
+      const communityPostItem = $("community-post-item");
+      const communityPostPrice = $("community-post-price");
+      const communityPostDeadline = $("community-post-deadline");
+      const communityPostSubmit = $("community-post-submit");
+      const communityPostError = $("community-post-error");
+      const communityPostList = $("community-post-list");
+      const communityDate = $("community-date");
       const communitySearch = $("community-search");
       const communitySearchButton = $("community-search-button");
       const communityCreateToggle = $("community-create-toggle");
@@ -7211,6 +7731,24 @@
       const journalSave = $("journal-save");
       const journalError = $("journal-error");
       const journalList = $("journal-list");
+      const mealManageList = $("meal-manage-list");
+      const mealManageCount = $("meal-manage-count");
+      const planManageList = $("plan-manage-list");
+      const planManageCount = $("plan-manage-count");
+      const weightHistoryEl = $("weight-history");
+      const recordEditModal = $("record-edit-modal");
+      const recordEditClose = $("record-edit-close");
+      const recordEditCancel = $("record-edit-cancel");
+      const recordEditSave = $("record-edit-save");
+      const recordEditTitle = $("record-edit-title");
+      const recordEditFields = $("record-edit-fields");
+      const recordEditError = $("record-edit-error");
+      const featureStatusButton = $("feature-status-button");
+      const featureStatusModal = $("feature-status-modal");
+      const featureStatusClose = $("feature-status-close");
+      const featureStatusOk = $("feature-status-ok");
+      const featureVoiceBadge = $("feature-voice-badge");
+      const communityNotReady = $("community-not-ready");
       const exerciseDate = $("exercise-date");
       const exerciseChips = Array.from(
         document.querySelectorAll("#exercise-chips button")
@@ -9525,7 +10063,15 @@
       }
 
       function showPage(page) {
-        let target = ["chat", "journal", "plan", "dorm", "profile", "records"].includes(page)
+        let target = [
+          "chat",
+          "journal",
+          "plan",
+          "dorm",
+          "community",
+          "profile",
+          "records",
+        ].includes(page)
           ? page
           : "chat";
         if (target === "records") target = recordSubPage;
@@ -9544,6 +10090,7 @@
         pagePlan.hidden = target !== "plan";
         pageJournal.hidden = target !== "journal";
         pageDorm.hidden = target !== "dorm";
+        pageCommunity.hidden = target !== "community";
 
         const tabPage =
           target === "journal" || target === "plan" || target === "dorm"
@@ -9564,6 +10111,7 @@
         if (target === "plan") refreshPlanPage();
         if (target === "journal") refreshJournalPage();
         if (target === "dorm") refreshDormPage();
+        if (target === "community") refreshCommunityPage();
 
         const pageNode =
           target === "profile"
@@ -9574,7 +10122,9 @@
                 ? pageJournal
                 : target === "dorm"
                   ? pageDorm
-                  : null;
+                  : target === "community"
+                    ? pageCommunity
+                    : null;
         if (pageNode) pageNode.scrollTop = 0;
         if (target === "chat") {
           window.dispatchEvent(new Event("resize"));
@@ -9971,26 +10521,29 @@
         communityCreateForm.hidden = true;
         showCommunityError("");
         showCommunityCreateError("");
-        communityModal.hidden = false;
-        loadCommunityData();
-        window.setTimeout(() => communitySearch.focus(), 60);
+        showPage("community");
       }
 
       function closeCommunityModal() {
-        if (communityModal) communityModal.hidden = true;
         showCommunityError("");
         showCommunityCreateError("");
       }
 
-      function renderCommunityItems(container, items, { mine = false } = {}) {
+      function renderCommunityItems(
+        container,
+        items,
+        { mine = false, emptyText = "" } = {}
+      ) {
         if (!container) return;
         container.textContent = "";
         if (!items.length) {
           const empty = document.createElement("div");
           empty.className = "community-empty";
-          empty.textContent = mine
-            ? "你还没加入社群。搜一下学校，或者创建自己的。"
-            : "没有找到社群，换个关键词，或创建一个。";
+          empty.textContent =
+            emptyText ||
+            (mine
+              ? "你还没加入社群。搜一下学校，或者创建自己的。"
+              : "没有找到社群，换个关键词，或创建一个。");
           container.appendChild(empty);
           return;
         }
@@ -10003,13 +10556,26 @@
               <span class="community-item-meta">${dormEscape(item.school)} · ${item.member_count} 人</span>
               ${item.description ? `<p class="community-item-desc">${dormEscape(item.description)}</p>` : ""}
             </div>`;
+          const actions = document.createElement("div");
+          actions.className = "community-item-actions";
+          if (item.joined) {
+            const feed = document.createElement("button");
+            feed.type = "button";
+            feed.className = "community-feed-button";
+            feed.textContent = "动态";
+            feed.addEventListener("click", () =>
+              openCommunityFeed(item.id, item.name)
+            );
+            actions.appendChild(feed);
+          }
           const action = document.createElement("button");
           action.type = "button";
           action.className = "community-item-action" + (item.joined ? " leave" : "");
           action.dataset.communityId = String(item.id);
           action.dataset.communityAction = item.joined ? "leave" : "join";
           action.textContent = item.joined ? "退出" : "加入";
-          card.appendChild(action);
+          actions.appendChild(action);
+          card.appendChild(actions);
           container.appendChild(card);
         });
       }
@@ -10038,8 +10604,17 @@
             );
           }
           communityResultsTitle.textContent = query ? "搜索结果" : "发现社群";
-          renderCommunityItems(communityResultsEl, resultsData.communities || []);
-          renderCommunityItems(communityMineEl, mineData.communities || [], {
+          const mineCommunities = mineData.communities || [];
+          const mineIds = new Set(mineCommunities.map((item) => item.id));
+          const discovered = (resultsData.communities || []).filter(
+            (item) => !mineIds.has(item.id)
+          );
+          renderCommunityItems(communityResultsEl, discovered, {
+            emptyText: mineCommunities.length
+              ? "你已经加入搜到的全部社群，可以创建新的，或在我的社群里看动态。"
+              : "没有找到社群，换个关键词，或创建一个。",
+          });
+          renderCommunityItems(communityMineEl, mineCommunities, {
             mine: true,
           });
         } catch (error) {
@@ -10069,6 +10644,284 @@
         } catch (error) {
           showCommunityError(error.message || "操作失败，稍后再试。");
         }
+      }
+
+      let communityFeedId = null;
+      let communityPostType = "post";
+
+      function openCommunityFeed(communityId, communityName) {
+        communityFeedId = communityId;
+        communityPostType = "post";
+        if (communityFeedTitle) {
+          communityFeedTitle.textContent = `${communityName || "社群"} · 动态`;
+        }
+        if (communityFeed) communityFeed.hidden = false;
+        if (communityPostContent) communityPostContent.value = "";
+        if (communityPostItem) communityPostItem.value = "";
+        if (communityPostPrice) communityPostPrice.value = "";
+        if (communityPostDeadline) communityPostDeadline.value = "";
+        if (communityGroupbuyFields) communityGroupbuyFields.hidden = true;
+        syncCommunityPostType();
+        showCommunityPostError("");
+        loadCommunityPosts();
+        communityFeed?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function closeCommunityFeed() {
+        communityFeedId = null;
+        if (communityFeed) communityFeed.hidden = true;
+      }
+
+      function showCommunityPostError(message) {
+        if (!communityPostError) return;
+        communityPostError.textContent = message || "";
+        communityPostError.classList.toggle("show", Boolean(message));
+      }
+
+      function syncCommunityPostType() {
+        communityPostTypeButtons.forEach((button) => {
+          const active = button.dataset.postType === communityPostType;
+          button.classList.toggle("active", active);
+          button.setAttribute("aria-pressed", String(active));
+        });
+        if (communityGroupbuyFields) {
+          communityGroupbuyFields.hidden = communityPostType !== "groupbuy";
+        }
+        if (communityPostContent) {
+          communityPostContent.placeholder =
+            communityPostType === "groupbuy"
+              ? "拼单说明：为什么要拼、怎么分、在哪里拿…"
+              : "说点什么，比如今天走了多少步、食堂哪个菜好吃…";
+        }
+      }
+
+      function renderCommunityPosts(posts) {
+        if (!communityPostList) return;
+        communityPostList.textContent = "";
+        if (!posts.length) {
+          const empty = document.createElement("div");
+          empty.className = "community-empty";
+          empty.textContent = "还没有动态，发第一条吧。";
+          communityPostList.appendChild(empty);
+          return;
+        }
+        posts.forEach((post) => {
+          const card = document.createElement("article");
+          card.className = "community-post-item";
+          const top = document.createElement("div");
+          top.className = "community-post-top";
+          const author = document.createElement("strong");
+          author.textContent =
+            post.post_type === "groupbuy"
+              ? `拼单 · ${post.author}`
+              : `动态 · ${post.author}`;
+          const time = document.createElement("span");
+          time.textContent = String(post.created_at || "").slice(5, 16);
+          top.append(author, time);
+          card.appendChild(top);
+
+          if (post.post_type === "groupbuy" && post.item) {
+            const title = document.createElement("p");
+            title.innerHTML = `<strong>${dormEscape(post.item)}</strong>${
+              post.price !== null && post.price !== undefined
+                ? ` · <span class="community-post-price">¥${Number(post.price).toFixed(1)}</span>`
+                : ""
+            }`;
+            card.appendChild(title);
+          }
+          const content = document.createElement("p");
+          content.textContent = post.content || "";
+          card.appendChild(content);
+          if (post.deadline) {
+            const deadline = document.createElement("p");
+            deadline.className = "community-post-price";
+            deadline.textContent = `截止/地点：${post.deadline}`;
+            card.appendChild(deadline);
+          }
+          if (post.is_mine) {
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "community-post-delete";
+            remove.textContent = "删除";
+            remove.addEventListener("click", () => deleteCommunityPost(post.id));
+            card.appendChild(remove);
+          }
+          communityPostList.appendChild(card);
+        });
+      }
+
+      async function loadCommunityPosts() {
+        if (!communityPostList || !communityFeedId) return;
+        try {
+          const response = await fetch(
+            `/api/communities/${communityFeedId}/posts?user_id=${encodeURIComponent(currentUserId)}`,
+            { headers: { Accept: "application/json" } }
+          );
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(
+              typeof data.detail === "string" ? data.detail : "读取动态失败"
+            );
+          }
+          renderCommunityPosts(data.posts || []);
+        } catch (error) {
+          communityPostList.textContent = "";
+          const empty = document.createElement("div");
+          empty.className = "community-empty";
+          empty.textContent = error.message || "暂时读不到动态。";
+          communityPostList.appendChild(empty);
+        }
+      }
+
+      async function submitCommunityPost() {
+        if (!communityFeedId || !communityPostSubmit) return;
+        const content = communityPostContent?.value.trim() || "";
+        const item = communityPostItem?.value.trim() || "";
+        if (communityPostType === "post" && !content) {
+          showCommunityPostError("先写一点动态内容。");
+          return;
+        }
+        if (communityPostType === "groupbuy" && !item && !content) {
+          showCommunityPostError("拼单至少写一下拼什么或说明。");
+          return;
+        }
+        let price = null;
+        if (communityPostPrice?.value.trim()) {
+          price = Number(communityPostPrice.value);
+          if (!Number.isFinite(price) || price < 0) {
+            showCommunityPostError("价格需大于等于 0。");
+            return;
+          }
+        }
+        communityPostSubmit.disabled = true;
+        communityPostSubmit.textContent = "发布中…";
+        showCommunityPostError("");
+        try {
+          const response = await fetch(
+            `/api/communities/${communityFeedId}/posts`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json; charset=utf-8" },
+              body: JSON.stringify({
+                user_id: currentUserId,
+                post_type: communityPostType,
+                content,
+                item: item || null,
+                price,
+                deadline: communityPostDeadline?.value.trim() || null,
+              }),
+            }
+          );
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(
+              typeof data.detail === "string" ? data.detail : "发布失败"
+            );
+          }
+          if (communityPostContent) communityPostContent.value = "";
+          if (communityPostItem) communityPostItem.value = "";
+          if (communityPostPrice) communityPostPrice.value = "";
+          if (communityPostDeadline) communityPostDeadline.value = "";
+          showToast(
+            communityPostType === "groupbuy" ? "拼单发布成功。" : "动态发布成功。",
+            3000
+          );
+          await loadCommunityPosts();
+        } catch (error) {
+          showCommunityPostError(error.message || "发布失败，稍后再试。");
+        } finally {
+          communityPostSubmit.disabled = false;
+          communityPostSubmit.textContent = "发布";
+        }
+      }
+
+      async function deleteCommunityPost(postId) {
+        if (!postId) return;
+        if (!window.confirm("删除这条动态？")) return;
+        try {
+          const response = await fetch(
+            `/api/community-posts/${postId}?user_id=${encodeURIComponent(currentUserId)}`,
+            { method: "DELETE" }
+          );
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(
+              typeof data.detail === "string" ? data.detail : "删除失败"
+            );
+          }
+          await loadCommunityPosts();
+        } catch (error) {
+          showCommunityPostError(error.message || "删除失败。");
+        }
+      }
+
+      function initCommunityVisual() {
+        if (!window.p5 || !communityP5Host) return;
+        const reduceMotion = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+        new window.p5((p) => {
+          let t = 0;
+          const nodes = [];
+          p.setup = () => {
+            const width = Math.max(communityP5Host.clientWidth || 360, 320);
+            const canvas = p.createCanvas(width, 150);
+            canvas.parent(communityP5Host);
+            p.pixelDensity(1);
+            p.noLoop();
+            for (let i = 0; i < 9; i += 1) {
+              nodes.push({
+                x: p.random(20, width - 20),
+                y: p.random(20, 130),
+                r: p.random(2.5, 5),
+                phase: p.random(p.TWO_PI),
+              });
+            }
+          };
+          p.draw = () => {
+            p.clear();
+            const theme = THEMES[currentTheme()] || THEMES.sage;
+            const accent = theme.accent;
+            const secondary = theme.secondary;
+            p.noStroke();
+            p.fill(accent[0], accent[1], accent[2], 12);
+            p.circle(p.width * 0.22, 50, 170);
+            p.fill(secondary[0], secondary[1], secondary[2], 14);
+            p.circle(p.width * 0.82, 100, 190);
+
+            p.stroke(accent[0], accent[1], accent[2], 42);
+            p.strokeWeight(1);
+            for (let i = 0; i < nodes.length; i += 1) {
+              for (let j = i + 1; j < nodes.length; j += 1) {
+                if (p.dist(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y) < 100) {
+                  p.line(nodes[i].x, nodes[i].y, nodes[j].x, nodes[j].y);
+                }
+              }
+            }
+            nodes.forEach((node, index) => {
+              const pulse = reduceMotion ? 0 : Math.sin(t + node.phase) * 1.1;
+              p.noStroke();
+              p.fill(
+                index % 2 === 0 ? accent[0] : secondary[0],
+                index % 2 === 0 ? accent[1] : secondary[1],
+                index % 2 === 0 ? accent[2] : secondary[2],
+                155
+              );
+              p.circle(node.x, node.y, node.r * 2 + pulse);
+            });
+            if (!reduceMotion) {
+              t += 0.025;
+              p.redraw();
+            }
+          };
+          window.__doulvCommunityRedraw = () => p.redraw();
+        }, communityP5Host);
+      }
+
+      function refreshCommunityPage() {
+        if (communityDate) communityDate.textContent = formatDateCN(new Date());
+        loadCommunityData();
+        window.__doulvCommunityRedraw?.();
       }
 
       async function createCommunity() {
@@ -10991,6 +11844,7 @@
       }
 
       function openWeightModal() {
+        loadWeightHistory();
         const current =
           weightData && Number(weightData.current_weight_kg)
             ? weightData.current_weight_kg
@@ -11457,12 +12311,426 @@
         }, monthChartEl);
       }
 
+      let recordEditState = null;
+
+      function showRecordEditError(message) {
+        recordEditError.textContent = message || "";
+        recordEditError.classList.toggle("show", Boolean(message));
+      }
+
+      function managedMeta(item, type) {
+        if (type === "meal") {
+          const money =
+            item.amount_yuan === null || item.amount_yuan === undefined
+              ? "未记金额"
+              : `¥${Number(item.amount_yuan).toFixed(1)}`;
+          return `${item.meal_type || "加餐"} · ${item.kcal} kcal · ${money} · ${String(
+            item.logged_at || ""
+          ).slice(11, 16)}`;
+        }
+        if (type === "plan") {
+          const money =
+            item.amount_yuan === null || item.amount_yuan === undefined
+              ? "未记金额"
+              : `¥${Number(item.amount_yuan).toFixed(1)}`;
+          return `${item.meal_type || "计划"} · ${item.kcal} kcal · ${money} · ${
+            item.status === "eaten" ? "已吃" : "待吃"
+          }`;
+        }
+        return "";
+      }
+
+      function createManagedItem(title, meta, type, item) {
+        const row = document.createElement("div");
+        row.className = "record-item";
+        const main = document.createElement("div");
+        main.className = "record-item-main";
+        const strong = document.createElement("strong");
+        strong.textContent = title;
+        const detail = document.createElement("span");
+        detail.className = "record-item-meta";
+        detail.textContent = meta;
+        main.append(strong, detail);
+        const actions = document.createElement("div");
+        actions.className = "record-item-actions";
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "record-action";
+        edit.textContent = "编辑";
+        edit.addEventListener("click", () => openRecordEdit(type, item));
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "record-action danger";
+        remove.textContent = "删除";
+        remove.addEventListener("click", () =>
+          deleteManagedRecord(type, item.id, title)
+        );
+        actions.append(edit, remove);
+        row.append(main, actions);
+        return row;
+      }
+
+      function renderMealManage(meals) {
+        if (!mealManageList) return;
+        mealManageList.textContent = "";
+        if (mealManageCount) mealManageCount.textContent = `${meals.length} 条`;
+        if (!meals.length) {
+          const empty = document.createElement("div");
+          empty.className = "journal-empty";
+          empty.textContent = "今天还没有饮食记录，去搭子说一句或手动记一餐。";
+          mealManageList.appendChild(empty);
+          return;
+        }
+        meals.forEach((item) => {
+          mealManageList.appendChild(
+            createManagedItem(
+              item.food_name || "饮食记录",
+              managedMeta(item, "meal"),
+              "meal",
+              item
+            )
+          );
+        });
+      }
+
+      async function loadMealManage() {
+        if (!mealManageList) return;
+        try {
+          const response = await fetch(
+            `/api/meals?user_id=${encodeURIComponent(currentUserId)}&day=${localDateKey()}`,
+            { headers: { Accept: "application/json" } }
+          );
+          if (!response.ok) throw new Error("读取饮食记录失败");
+          const data = await response.json();
+          renderMealManage(data.meals || []);
+        } catch (_) {
+          mealManageList.textContent = "";
+          const empty = document.createElement("div");
+          empty.className = "journal-empty";
+          empty.textContent = "暂时读不到饮食记录，联网后再试。";
+          mealManageList.appendChild(empty);
+        }
+      }
+
+      function renderPlanManage(plans) {
+        if (!planManageList) return;
+        planManageList.textContent = "";
+        if (planManageCount) planManageCount.textContent = `${plans.length} 条`;
+        if (!plans.length) {
+          const empty = document.createElement("div");
+          empty.className = "journal-empty";
+          empty.textContent = "今天还没有餐食计划。可以在聊天里说「明天早上打算吃…」。";
+          planManageList.appendChild(empty);
+          return;
+        }
+        plans.forEach((item) => {
+          planManageList.appendChild(
+            createManagedItem(
+              item.food_name || "餐食计划",
+              managedMeta(item, "plan"),
+              "plan",
+              item
+            )
+          );
+        });
+      }
+
+      async function loadPlanManage() {
+        if (!planManageList) return;
+        try {
+          const response = await fetch(
+            `/api/plans?user_id=${encodeURIComponent(currentUserId)}&day=${localDateKey()}`,
+            { headers: { Accept: "application/json" } }
+          );
+          if (!response.ok) throw new Error("读取计划失败");
+          const data = await response.json();
+          renderPlanManage(data.plans || []);
+        } catch (_) {
+          planManageList.textContent = "";
+          const empty = document.createElement("div");
+          empty.className = "journal-empty";
+          empty.textContent = "暂时读不到计划，联网后再试。";
+          planManageList.appendChild(empty);
+        }
+      }
+
+      function renderWeightHistory(logs) {
+        if (!weightHistoryEl) return;
+        weightHistoryEl.textContent = "";
+        if (!logs.length) {
+          const empty = document.createElement("div");
+          empty.className = "journal-empty";
+          empty.textContent = "还没有体重记录。";
+          weightHistoryEl.appendChild(empty);
+          return;
+        }
+        [...logs].reverse().forEach((item) => {
+          const row = createManagedItem(
+            `${Number(item.weight_kg).toFixed(1)} kg`,
+            String(item.date || ""),
+            "weight",
+            item
+          );
+          weightHistoryEl.appendChild(row);
+        });
+      }
+
+      async function loadWeightHistory() {
+        if (!weightHistoryEl) return;
+        try {
+          const response = await fetch(
+            `/api/weight?user_id=${encodeURIComponent(currentUserId)}&days=30`,
+            { headers: { Accept: "application/json" } }
+          );
+          if (!response.ok) throw new Error("读取体重失败");
+          const data = await response.json();
+          renderWeightHistory(data.logs || []);
+        } catch (_) {
+          weightHistoryEl.textContent = "";
+          const empty = document.createElement("div");
+          empty.className = "journal-empty";
+          empty.textContent = "暂时读不到体重记录。";
+          weightHistoryEl.appendChild(empty);
+        }
+      }
+
+      function openRecordEdit(type, item) {
+        if (!recordEditModal || !recordEditFields) return;
+        recordEditState = { type, id: item.id };
+        showRecordEditError("");
+        recordEditFields.innerHTML = "";
+        let title = "编辑记录";
+
+        if (type === "meal") {
+          title = "编辑饮食记录";
+          recordEditFields.innerHTML = `
+            <div class="form-row"><label for="edit-food">食物</label><input id="edit-food" type="text" maxlength="80"></div>
+            <div class="record-edit-row">
+              <div class="form-row"><label for="edit-amount">金额（元）</label><input id="edit-amount" type="number" min="0" step="0.5"></div>
+              <div class="form-row"><label for="edit-meal-type">餐次</label>
+                <select id="edit-meal-type"><option>早餐</option><option>午餐</option><option>晚餐</option><option>加餐</option></select>
+              </div>
+            </div>
+            <div class="record-edit-row">
+              <div class="form-row"><label for="edit-kcal">热量 kcal</label><input id="edit-kcal" type="number" min="0" max="5000" step="1"></div>
+              <div class="form-row"><label for="edit-protein">蛋白 g</label><input id="edit-protein" type="number" min="0" step="0.1"></div>
+            </div>
+            <div class="record-edit-row">
+              <div class="form-row"><label for="edit-carb">碳水 g</label><input id="edit-carb" type="number" min="0" step="0.1"></div>
+              <div class="form-row"><label for="edit-fat">脂肪 g</label><input id="edit-fat" type="number" min="0" step="0.1"></div>
+            </div>`;
+          document.getElementById("edit-food").value = item.food_name || "";
+          document.getElementById("edit-amount").value =
+            item.amount_yuan === null || item.amount_yuan === undefined
+              ? ""
+              : String(item.amount_yuan);
+          document.getElementById("edit-meal-type").value =
+            item.meal_type || "加餐";
+          document.getElementById("edit-kcal").value = String(item.kcal || 0);
+          document.getElementById("edit-protein").value = String(item.protein_g || 0);
+          document.getElementById("edit-carb").value = String(item.carb_g || 0);
+          document.getElementById("edit-fat").value = String(item.fat_g || 0);
+        } else if (type === "diary") {
+          title = "编辑手记";
+          recordEditFields.innerHTML = `
+            <div class="form-row"><label for="edit-content">内容</label><textarea id="edit-content" rows="5" maxlength="5000"></textarea></div>
+            <div class="form-row"><label for="edit-mood">情绪</label><input id="edit-mood" type="text" maxlength="20"></div>`;
+          document.getElementById("edit-content").value = item.content || "";
+          document.getElementById("edit-mood").value = item.mood_tag || "";
+        } else if (type === "plan") {
+          title = "编辑餐食计划";
+          recordEditFields.innerHTML = `
+            <div class="form-row"><label for="edit-food">食物</label><input id="edit-food" type="text" maxlength="80"></div>
+            <div class="record-edit-row">
+              <div class="form-row"><label for="edit-amount">金额（元）</label><input id="edit-amount" type="number" min="0" step="0.5"></div>
+              <div class="form-row"><label for="edit-meal-type">餐次</label>
+                <select id="edit-meal-type"><option>早餐</option><option>午餐</option><option>晚餐</option><option>加餐</option></select>
+              </div>
+            </div>
+            <div class="record-edit-row">
+              <div class="form-row"><label for="edit-kcal">热量 kcal</label><input id="edit-kcal" type="number" min="0" max="5000" step="1"></div>
+              <div class="form-row"><label for="edit-status">状态</label>
+                <select id="edit-status"><option value="pending">待吃</option><option value="eaten">已吃</option></select>
+              </div>
+            </div>
+            <div class="form-row"><label for="edit-plan-date">计划日期</label><input id="edit-plan-date" type="date"></div>`;
+          document.getElementById("edit-food").value = item.food_name || "";
+          document.getElementById("edit-amount").value =
+            item.amount_yuan === null || item.amount_yuan === undefined
+              ? ""
+              : String(item.amount_yuan);
+          document.getElementById("edit-meal-type").value =
+            item.meal_type || "午餐";
+          document.getElementById("edit-kcal").value = String(item.kcal || 0);
+          document.getElementById("edit-status").value = item.status || "pending";
+          document.getElementById("edit-plan-date").value =
+            item.planned_date || localDateKey();
+        } else if (type === "weight") {
+          title = "编辑体重记录";
+          recordEditFields.innerHTML = `
+            <div class="form-row"><label for="edit-weight">体重 kg</label><input id="edit-weight" type="number" min="25" max="300" step="0.1"></div>
+            <div class="form-row"><label for="edit-weight-date">日期</label><input id="edit-weight-date" type="date"></div>`;
+          document.getElementById("edit-weight").value = String(item.weight_kg || "");
+          document.getElementById("edit-weight-date").value = item.date || localDateKey();
+        }
+
+        recordEditTitle.textContent = title;
+        recordEditModal.hidden = false;
+      }
+
+      function closeRecordEdit() {
+        if (recordEditModal) recordEditModal.hidden = true;
+        recordEditState = null;
+        showRecordEditError("");
+      }
+
+      async function saveRecordEdit() {
+        if (!recordEditState || !recordEditSave) return;
+        const { type, id } = recordEditState;
+        let endpoint = "";
+        let payload = { user_id: currentUserId };
+        try {
+          if (type === "meal") {
+            const food = document.getElementById("edit-food").value.trim();
+            const kcal = Number(document.getElementById("edit-kcal").value);
+            if (!food) throw new Error("食物名称不能为空");
+            if (!Number.isFinite(kcal) || kcal < 0 || kcal > 5000) {
+              throw new Error("热量需在 0-5000 kcal 之间");
+            }
+            endpoint = `/api/meal/${id}`;
+            payload = {
+              ...payload,
+              food_name: food,
+              amount_yuan:
+                document.getElementById("edit-amount").value === ""
+                  ? null
+                  : Number(document.getElementById("edit-amount").value),
+              meal_type: document.getElementById("edit-meal-type").value,
+              kcal_estimate: Math.round(kcal),
+              protein_g: Number(document.getElementById("edit-protein").value) || 0,
+              carb_g: Number(document.getElementById("edit-carb").value) || 0,
+              fat_g: Number(document.getElementById("edit-fat").value) || 0,
+            };
+          } else if (type === "diary") {
+            const content = document.getElementById("edit-content").value.trim();
+            if (!content) throw new Error("手记内容不能为空");
+            endpoint = `/api/diary/${id}`;
+            payload = {
+              ...payload,
+              content,
+              mood_tag: document.getElementById("edit-mood").value.trim() || null,
+            };
+          } else if (type === "plan") {
+            const food = document.getElementById("edit-food").value.trim();
+            const kcal = Number(document.getElementById("edit-kcal").value);
+            if (!food) throw new Error("食物名称不能为空");
+            endpoint = `/api/plan/${id}`;
+            payload = {
+              ...payload,
+              food_name: food,
+              amount_yuan:
+                document.getElementById("edit-amount").value === ""
+                  ? null
+                  : Number(document.getElementById("edit-amount").value),
+              meal_type: document.getElementById("edit-meal-type").value,
+              kcal_estimate: Math.round(kcal) || 0,
+              planned_date: document.getElementById("edit-plan-date").value,
+              status: document.getElementById("edit-status").value,
+            };
+          } else if (type === "weight") {
+            const weight = Number(document.getElementById("edit-weight").value);
+            endpoint = `/api/weight/${id}`;
+            payload = {
+              ...payload,
+              weight_kg: weight,
+              log_date: document.getElementById("edit-weight-date").value,
+            };
+          }
+
+          recordEditSave.disabled = true;
+          recordEditSave.textContent = "保存中…";
+          showRecordEditError("");
+          const response = await fetch(endpoint, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify(payload),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(
+              typeof data.detail === "string" ? data.detail : "保存失败"
+            );
+          }
+          closeRecordEdit();
+          showToast("修改已保存。", 3000);
+          if (type === "meal") await loadMealManage();
+          if (type === "diary") await loadJournalEntries();
+          if (type === "plan") {
+            await loadPlanManage();
+            loadMonthOverview();
+          }
+          if (type === "weight") {
+            await loadWeightHistory();
+            refreshProfilePage();
+          }
+          refreshStatus();
+        } catch (error) {
+          showRecordEditError(error.message || "保存失败，稍后再试。");
+        } finally {
+          recordEditSave.disabled = false;
+          recordEditSave.textContent = "保存修改";
+        }
+      }
+
+      async function deleteManagedRecord(type, id, label) {
+        if (!id) return;
+        if (!window.confirm(`删除「${label || "这条记录"}」？`)) return;
+        const endpoints = {
+          meal: `/api/meal/${id}`,
+          diary: `/api/diary/${id}`,
+          plan: `/api/plan/${id}`,
+          weight: `/api/weight/${id}`,
+        };
+        const endpoint = endpoints[type];
+        if (!endpoint) {
+          showToast("这个记录类型的删除还未接入。", 3200);
+          return;
+        }
+        try {
+          const response = await fetch(
+            `${endpoint}?user_id=${encodeURIComponent(currentUserId)}`,
+            { method: "DELETE" }
+          );
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(
+              typeof data.detail === "string" ? data.detail : "删除失败"
+            );
+          }
+          showToast("已删除。", 2600);
+          if (type === "meal") await loadMealManage();
+          if (type === "diary") await loadJournalEntries();
+          if (type === "plan") {
+            await loadPlanManage();
+            loadMonthOverview();
+          }
+          if (type === "weight") {
+            await loadWeightHistory();
+            refreshProfilePage();
+          }
+          refreshStatus();
+        } catch (error) {
+          showToast(error.message || "删除失败，稍后再试。", 3600);
+        }
+      }
+
       function refreshPlanPage() {
         const plan = getPlanInfo();
         planDayLabel.textContent = `第 ${plan.day} / ${plan.total} 天`;
         renderPhaseList(plan);
         setPlanView(planView, { silent: true });
         loadMonthOverview();
+        loadPlanManage();
       }
 
       /* ---------------- 仪式感记录 ---------------- */
@@ -11505,6 +12773,22 @@
             });
             card.appendChild(photo);
           }
+          const actions = document.createElement("div");
+          actions.className = "record-item-actions";
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "record-action";
+          edit.textContent = "编辑";
+          edit.addEventListener("click", () => openRecordEdit("diary", entry));
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "record-action danger";
+          remove.textContent = "删除";
+          remove.addEventListener("click", () =>
+            deleteManagedRecord("diary", entry.id, "这条手记")
+          );
+          actions.append(edit, remove);
+          card.appendChild(actions);
           journalList.appendChild(card);
         });
       }
@@ -11661,6 +12945,7 @@
         syncExerciseChips();
         loadJournalEntries();
         loadExerciseEntries();
+        loadMealManage();
       }
 
       async function saveJournalEntry() {
@@ -11794,15 +13079,104 @@
       exerciseName.addEventListener("input", syncExerciseChips);
       exerciseSave.addEventListener("click", saveExerciseEntry);
 
+      if (featureStatusButton) {
+        featureStatusButton.addEventListener("click", openFeatureStatus);
+      }
+      const exportDataButton = $("export-data-button");
+      if (exportDataButton) {
+        exportDataButton.addEventListener("click", async () => {
+          exportDataButton.disabled = true;
+          try {
+            const response = await fetch(
+              `/api/export?user_id=${encodeURIComponent(currentUserId)}`,
+              { headers: { Accept: "application/json" } }
+            );
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              throw new Error(
+                typeof data.detail === "string" ? data.detail : "导出失败"
+              );
+            }
+            const blob = new Blob([JSON.stringify(data, null, 2)], {
+              type: "application/json",
+            });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = `doulv-backup-${localDateKey()}.json`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showToast("数据已导出为 JSON 备份。", 3600);
+          } catch (error) {
+            showToast(error.message || "导出失败，稍后再试。", 3800);
+          } finally {
+            exportDataButton.disabled = false;
+          }
+        });
+      }
+
+      const switchAccountButton = $("switch-account-button");
+      if (switchAccountButton) {
+        switchAccountButton.addEventListener("click", () => {
+          const next = window.prompt(
+            "输入本机昵称（数据按昵称隔离，不是云端账号）",
+            currentUserId
+          );
+          if (next === null) return;
+          const name = next.trim().slice(0, 20);
+          if (!name) {
+            showToast("昵称不能为空。", 3000);
+            return;
+          }
+          try {
+            localStorage.setItem("doulv_user_id", name);
+            localStorage.setItem("doulv_nickname", name);
+          } catch (_) {
+            showToast("当前浏览器不允许保存本机账号。", 3600);
+            return;
+          }
+          window.location.reload();
+        });
+      }
+      if (featureStatusClose) {
+        featureStatusClose.addEventListener("click", closeFeatureStatus);
+      }
+      if (featureStatusOk) {
+        featureStatusOk.addEventListener("click", closeFeatureStatus);
+      }
+      if (featureStatusModal) {
+        featureStatusModal.addEventListener("click", (event) => {
+          if (event.target === featureStatusModal) closeFeatureStatus();
+        });
+      }
+      if (communityNotReady) {
+        communityNotReady.addEventListener("click", () => {
+          showToast(
+            "社群发帖和拼单还未接入，当前只能创建、搜索、加入和退出社群。",
+            4200
+          );
+        });
+      }
+
       if (communityOpenButton) {
         communityOpenButton.addEventListener("click", openCommunityModal);
       }
       if (communityClose) communityClose.addEventListener("click", closeCommunityModal);
-      if (communityModal) {
-        communityModal.addEventListener("click", (event) => {
-          if (event.target === communityModal) closeCommunityModal();
-        });
+      if (communityFeedClose) {
+        communityFeedClose.addEventListener("click", closeCommunityFeed);
       }
+      communityPostTypeButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          communityPostType = button.dataset.postType === "groupbuy" ? "groupbuy" : "post";
+          syncCommunityPostType();
+        });
+      });
+      if (communityPostSubmit) {
+        communityPostSubmit.addEventListener("click", submitCommunityPost);
+      }
+
       if (communitySearchButton) {
         communitySearchButton.addEventListener("click", loadCommunityData);
       }
@@ -11861,6 +13235,15 @@
         regionSearch.addEventListener("input", () =>
           renderRegionPicker(regionSearch.value)
         );
+      }
+
+      if (recordEditClose) recordEditClose.addEventListener("click", closeRecordEdit);
+      if (recordEditCancel) recordEditCancel.addEventListener("click", closeRecordEdit);
+      if (recordEditSave) recordEditSave.addEventListener("click", saveRecordEdit);
+      if (recordEditModal) {
+        recordEditModal.addEventListener("click", (event) => {
+          if (event.target === recordEditModal) closeRecordEdit();
+        });
       }
 
       /* =========================================================
@@ -11925,6 +13308,7 @@
           window.__doulvRedrawMonthChart();
         }
         window.__doulvCookVisual?.setMethod(manualCook?.value || "original");
+        window.__doulvCommunityRedraw?.();
         if (!silent) {
           showToast(`已切换到「${THEMES[themeName].label}」主题。`, 2800);
         }
@@ -13189,16 +14573,18 @@
         if (event.key !== "Escape") return;
         if (!day2Screen.hidden) {
           closeDay2();
+        } else if (!featureStatusModal.hidden) {
+          closeFeatureStatus();
         } else if (!regionModal.hidden) {
           closeRegionPicker();
-        } else if (!communityModal.hidden) {
-          closeCommunityModal();
         } else if (!visionModal.hidden) {
           closeVisionModal();
         } else if (!dormImportModal.hidden) {
           closeDormImportModal();
         } else if (!dormModal.hidden) {
           closeDormModal();
+        } else if (!recordEditModal.hidden) {
+          closeRecordEdit();
         } else if (!weightModal.hidden) {
           closeWeightModal();
         } else if (!manualModal.hidden) {
@@ -13380,7 +14766,10 @@
               : `请求失败（HTTP ${response.status}）`;
             keyError = response.status === 401
               || (response.status === 400 && /key|密钥/i.test(detail));
-            if (keyError) openApiModal(detail);
+            const quotaError =
+              response.status === 402 ||
+              /额度|余额|quota|insufficient/i.test(detail);
+            if (keyError || quotaError) openApiModal(detail);
             throw new Error(detail);
           }
 
@@ -13541,6 +14930,21 @@
         }
       }
 
+      function openFeatureStatus() {
+        if (!featureStatusModal) return;
+        if (featureVoiceBadge) {
+          const supported = Boolean(getSpeechRecognition());
+          featureVoiceBadge.textContent = supported ? "已接入" : "当前环境未接入";
+          featureVoiceBadge.className =
+            "feature-badge " + (supported ? "on" : "off");
+        }
+        featureStatusModal.hidden = false;
+      }
+
+      function closeFeatureStatus() {
+        if (featureStatusModal) featureStatusModal.hidden = true;
+      }
+
       quickButtons.forEach((button) => {
         button.addEventListener("click", () => {
           if (button.dataset.action === "science") {
@@ -13553,6 +14957,21 @@
           }
           if (button.dataset.action === "saving") {
             showSavingTips();
+            return;
+          }
+          if (button.dataset.action === "voice") {
+            if (!getSpeechRecognition()) {
+              showToast(
+                "当前环境未接入语音识别，请用文字或手动记一餐。",
+                3800
+              );
+              return;
+            }
+            if (isListening) {
+              stopRecognition(true);
+            } else {
+              startRecognition();
+            }
             return;
           }
           if (pending) return;
@@ -13588,7 +15007,10 @@
 
         const SpeechRecognition = getSpeechRecognition();
         if (!SpeechRecognition) {
-          showToast("当前浏览器不支持语音输入，可以试试 Chrome 或 Edge。");
+          showToast(
+            "当前环境未接入语音识别，请用文字或手动记一餐；Chrome/Edge 浏览器可尝试语音。",
+            4200
+          );
           return;
         }
 
@@ -15682,6 +17104,7 @@
       initP5Background();
       initMonthChart();
       initCookVisual();
+      initCommunityVisual();
       setPlanView(planView, { silent: true });
       initDormUi();
       initVisionUi();

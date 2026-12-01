@@ -2842,6 +2842,22 @@ def init_db() -> None:
 
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS community_posts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                community_id INTEGER NOT NULL,
+                user_id TEXT NOT NULL,
+                post_type TEXT NOT NULL DEFAULT 'post',
+                content TEXT NOT NULL,
+                item TEXT,
+                price REAL,
+                deadline TEXT,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS dorm_custom_recipes (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id TEXT NOT NULL DEFAULT 'default',
@@ -5170,6 +5186,38 @@ def get_client(api_key: str | None = None) -> OpenAI:
     return _client
 
 
+def deepseek_error_to_http(exc: Exception) -> HTTPException:
+    """把 DeepSeek/OpenAI 常见错误翻译成用户能看懂的中文。"""
+    status_code = getattr(exc, "status_code", None)
+    text = str(exc).lower()
+    if status_code == 401 or "authentication" in type(exc).__name__.lower():
+        return HTTPException(
+            status_code=401,
+            detail="DeepSeek API Key 无效或已过期，请重新填写。",
+        )
+    if (
+        status_code == 402
+        or "insufficient balance" in text
+        or "insufficient_quota" in text
+        or "余额" in text
+        or "额度" in text
+        or "quota" in text
+    ):
+        return HTTPException(
+            status_code=402,
+            detail="DeepSeek 账户额度已耗尽，请充值或更换 API Key。",
+        )
+    if status_code == 429 or "rate limit" in text:
+        return HTTPException(
+            status_code=429,
+            detail="调用太频繁或额度受限，请稍后再试。",
+        )
+    return HTTPException(
+        status_code=502,
+        detail="Agent 调用失败，请检查 API Key、网络和后端日志。",
+    )
+
+
 def _compact_history(history: list[dict], scene: str | None = None) -> list[dict]:
     """返回 system prompt + 最近 MAX_HISTORY_MESSAGES 条问答消息。
 
@@ -5453,6 +5501,15 @@ class CommunityCreateRequest(BaseModel):
     description: str | None = None
 
 
+class CommunityPostRequest(BaseModel):
+    user_id: str = "default"
+    post_type: str = "post"
+    content: str = ""
+    item: str | None = None
+    price: float | None = None
+    deadline: str | None = None
+
+
 class CommunityMemberRequest(BaseModel):
     user_id: str = "default"
 
@@ -5480,9 +5537,43 @@ class ExerciseRequest(BaseModel):
     feeling: str | None = None
 
 
+class MealUpdateRequest(BaseModel):
+    user_id: str = "default"
+    food_name: str
+    amount_yuan: float | None = None
+    meal_type: str | None = None
+    kcal_estimate: int
+    protein_g: float = 0
+    carb_g: float = 0
+    fat_g: float = 0
+
+
+class DiaryUpdateRequest(BaseModel):
+    user_id: str = "default"
+    content: str
+    mood_tag: str | None = None
+
+
+class PlanUpdateRequest(BaseModel):
+    user_id: str = "default"
+    food_name: str
+    amount_yuan: float | None = None
+    meal_type: str | None = None
+    kcal_estimate: int
+    planned_date: str
+    status: str = "pending"
+
+
 class WeightRequest(BaseModel):
     user_id: str = "default"
     weight_kg: float
+    log_date: str | None = None
+
+
+class WeightUpdateRequest(BaseModel):
+    user_id: str = "default"
+    weight_kg: float
+    log_date: str
 
 
 class DiaryRequest(BaseModel):
@@ -5938,7 +6029,7 @@ def get_weight(user_id: str = "default", days: int = 30) -> dict:
             ensure_budget_row(conn, user_id)
             rows = conn.execute(
                 """
-                SELECT weight_kg, log_date, logged_at
+                SELECT id, weight_kg, log_date, logged_at
                 FROM weight_logs
                 WHERE user_id = ? AND log_date >= ?
                 ORDER BY log_date
@@ -5951,6 +6042,7 @@ def get_weight(user_id: str = "default", days: int = 30) -> dict:
 
     logs = [
         {
+            "id": row["id"],
             "date": row["log_date"],
             "weight_kg": round(float(row["weight_kg"]), 1),
             "logged_at": row["logged_at"],
@@ -6011,6 +6103,266 @@ def create_diary(request: DiaryRequest) -> dict:
     return result
 
 
+def _meal_row(row: sqlite3.Row, user_id: str) -> dict:
+    return {
+        "id": row["id"],
+        "food_name": row["food_name"],
+        "amount_yuan": round(float(row["amount_yuan"]), 2) if row["amount_yuan"] is not None else None,
+        "meal_type": row["meal_type"] or "",
+        "kcal": int(row["kcal_estimate"] or 0),
+        "protein_g": round(float(row["protein_g"] or 0), 1),
+        "carb_g": round(float(row["carb_g"] or 0), 1),
+        "fat_g": round(float(row["fat_g"] or 0), 1),
+        "logged_at": row["logged_at"],
+        "photo_url": photo_url_for(row["photo_id"], user_id),
+    }
+
+
+@app.get("/api/meals")
+def list_meals(user_id: str = "default", day: str = "") -> dict:
+    """某天的餐食记录，用于记录管理（编辑/删除）。"""
+    user_id = (user_id or "default").strip() or "default"
+    day = (day or "").strip() or date.today().isoformat()
+    try:
+        datetime.strptime(day, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="日期格式应为 YYYY-MM-DD")
+    try:
+        with closing(connect_db()) as conn:
+            rows = conn.execute(
+                """
+                SELECT id, food_name, amount_yuan, meal_type, kcal_estimate,
+                       protein_g, carb_g, fat_g, logged_at, photo_id
+                FROM meal_logs
+                WHERE user_id = ? AND substr(logged_at, 1, 10) = ?
+                ORDER BY logged_at, id
+                """,
+                (user_id, day),
+            ).fetchall()
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"读取饮食记录失败: {exc}")
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "day": day,
+        "meals": [_meal_row(row, user_id) for row in rows],
+    }
+
+
+@app.put("/api/meal/{meal_id}")
+def update_meal(meal_id: int, request: MealUpdateRequest) -> dict:
+    user_id = (request.user_id or "default").strip() or "default"
+    name = (request.food_name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="食物名称不能为空")
+    if not 0 <= int(request.kcal_estimate) <= 5000:
+        raise HTTPException(status_code=400, detail="热量需在 0-5000 kcal 之间")
+    amount = request.amount_yuan
+    if amount is not None and (not math.isfinite(float(amount)) or float(amount) < 0):
+        raise HTTPException(status_code=400, detail="金额不能为负数")
+    for value in (request.protein_g, request.carb_g, request.fat_g):
+        if value is not None and (not math.isfinite(float(value)) or float(value) < 0):
+            raise HTTPException(status_code=400, detail="营养素不能为负数")
+    try:
+        with closing(connect_db()) as conn, conn:
+            row = conn.execute(
+                "SELECT id FROM meal_logs WHERE id = ? AND user_id = ?",
+                (meal_id, user_id),
+            ).fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="这条饮食记录不存在")
+            conn.execute(
+                """
+                UPDATE meal_logs
+                SET food_name = ?, amount_yuan = ?, meal_type = ?,
+                    kcal_estimate = ?, protein_g = ?, carb_g = ?, fat_g = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (
+                    name,
+                    None if amount is None else round(float(amount), 2),
+                    (request.meal_type or "").strip() or None,
+                    int(request.kcal_estimate),
+                    round(float(request.protein_g or 0), 1),
+                    round(float(request.carb_g or 0), 1),
+                    round(float(request.fat_g or 0), 1),
+                    meal_id,
+                    user_id,
+                ),
+            )
+            row = conn.execute(
+                """
+                SELECT id, food_name, amount_yuan, meal_type, kcal_estimate,
+                       protein_g, carb_g, fat_g, logged_at, photo_id
+                FROM meal_logs WHERE id = ? AND user_id = ?
+                """,
+                (meal_id, user_id),
+            ).fetchone()
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"修改饮食记录失败: {exc}")
+    return {"status": "ok", "meal": _meal_row(row, user_id)}
+
+
+@app.delete("/api/meal/{meal_id}")
+def delete_meal(meal_id: int, user_id: str = "default") -> dict:
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                "DELETE FROM meal_logs WHERE id = ? AND user_id = ?",
+                (meal_id, user_id),
+            )
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"删除饮食记录失败: {exc}")
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="这条饮食记录不存在")
+    return {"status": "ok", "deleted": meal_id}
+
+
+@app.put("/api/diary/{diary_id}")
+def update_diary(diary_id: int, request: DiaryUpdateRequest) -> dict:
+    user_id = (request.user_id or "default").strip() or "default"
+    content = (request.content or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="记录内容不能为空")
+    if len(content) > 5000:
+        raise HTTPException(status_code=400, detail="记录内容最多 5000 字")
+    mood = (request.mood_tag or "").strip()[:20] or None
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                "UPDATE diary_logs SET content = ?, mood_tag = ? WHERE id = ? AND user_id = ?",
+                (content, mood, diary_id, user_id),
+            )
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="这条手记不存在")
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"修改手记失败: {exc}")
+    return {"status": "ok", "id": diary_id, "content": content, "mood_tag": mood or "平常"}
+
+
+@app.delete("/api/diary/{diary_id}")
+def delete_diary(diary_id: int, user_id: str = "default") -> dict:
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                "DELETE FROM diary_logs WHERE id = ? AND user_id = ?",
+                (diary_id, user_id),
+            )
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"删除手记失败: {exc}")
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="这条手记不存在")
+    return {"status": "ok", "deleted": diary_id}
+
+
+@app.get("/api/plans")
+def list_plans(user_id: str = "default", day: str = "") -> dict:
+    """某天的餐食计划，用于计划管理（编辑/删除）。"""
+    user_id = (user_id or "default").strip() or "default"
+    day = (day or "").strip() or date.today().isoformat()
+    try:
+        datetime.strptime(day, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="日期格式应为 YYYY-MM-DD")
+    try:
+        with closing(connect_db()) as conn:
+            rows = conn.execute(
+                """
+                SELECT id, food_name, amount_yuan, meal_type, kcal_estimate,
+                       planned_date, status, created_at
+                FROM meal_plans
+                WHERE user_id = ? AND planned_date = ?
+                ORDER BY id
+                """,
+                (user_id, day),
+            ).fetchall()
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"读取计划失败: {exc}")
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "day": day,
+        "plans": [
+            {
+                "id": row["id"],
+                "food_name": row["food_name"],
+                "amount_yuan": round(float(row["amount_yuan"]), 2) if row["amount_yuan"] is not None else None,
+                "meal_type": row["meal_type"] or "",
+                "kcal": int(row["kcal_estimate"] or 0),
+                "planned_date": row["planned_date"],
+                "status": row["status"],
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ],
+    }
+
+
+@app.put("/api/plan/{plan_id}")
+def update_plan(plan_id: int, request: PlanUpdateRequest) -> dict:
+    user_id = (request.user_id or "default").strip() or "default"
+    name = (request.food_name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="食物名称不能为空")
+    try:
+        datetime.strptime((request.planned_date or "").strip(), "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="日期格式应为 YYYY-MM-DD")
+    status = request.status if request.status in ("pending", "eaten") else "pending"
+    amount = request.amount_yuan
+    if amount is not None and (not math.isfinite(float(amount)) or float(amount) < 0):
+        raise HTTPException(status_code=400, detail="金额不能为负数")
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                """
+                UPDATE meal_plans
+                SET food_name = ?, amount_yuan = ?, meal_type = ?,
+                    kcal_estimate = ?, planned_date = ?, status = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (
+                    name,
+                    None if amount is None else round(float(amount), 2),
+                    (request.meal_type or "").strip() or None,
+                    max(0, min(5000, int(request.kcal_estimate))),
+                    request.planned_date.strip(),
+                    status,
+                    plan_id,
+                    user_id,
+                ),
+            )
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="这条计划不存在")
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"修改计划失败: {exc}")
+    return {"status": "ok", "id": plan_id}
+
+
+@app.delete("/api/plan/{plan_id}")
+def delete_plan(plan_id: int, user_id: str = "default") -> dict:
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                "DELETE FROM meal_plans WHERE id = ? AND user_id = ?",
+                (plan_id, user_id),
+            )
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"删除计划失败: {exc}")
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="这条计划不存在")
+    return {"status": "ok", "deleted": plan_id}
+
+
 @app.get("/api/diary")
 def list_diary(user_id: str = "default", limit: int = 10) -> dict:
     """最近的仪式感记录。"""
@@ -6046,6 +6398,52 @@ def list_diary(user_id: str = "default", limit: int = 10) -> dict:
             for row in rows
         ],
     }
+
+
+@app.delete("/api/weight/{weight_id}")
+def delete_weight(weight_id: int, user_id: str = "default") -> dict:
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                "DELETE FROM weight_logs WHERE id = ? AND user_id = ?",
+                (weight_id, user_id),
+            )
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"删除体重记录失败: {exc}")
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="这条体重记录不存在")
+    return {"status": "ok", "deleted": weight_id}
+
+
+@app.put("/api/weight/{weight_id}")
+def update_weight(weight_id: int, request: WeightUpdateRequest) -> dict:
+    user_id = (request.user_id or "default").strip() or "default"
+    try:
+        weight = float(request.weight_kg)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="体重必须是数字")
+    if not 25 <= weight <= 300:
+        raise HTTPException(status_code=400, detail="体重需在 25-300kg 之间")
+    try:
+        datetime.strptime((request.log_date or "").strip(), "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="日期格式应为 YYYY-MM-DD")
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                "UPDATE weight_logs SET weight_kg = ?, log_date = ? WHERE id = ? AND user_id = ?",
+                (round(weight, 1), request.log_date.strip(), weight_id, user_id),
+            )
+            if cursor.rowcount == 0:
+                raise HTTPException(status_code=404, detail="这条体重记录不存在")
+    except HTTPException:
+        raise
+    except sqlite3.IntegrityError:
+        raise HTTPException(status_code=409, detail="这个日期已经有体重记录了")
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"修改体重记录失败: {exc}")
+    return {"status": "ok", "id": weight_id}
 
 
 @app.get("/api/month-overview")
@@ -6503,7 +6901,10 @@ def dorm_suggest(request: DormSuggestRequest) -> dict:
         )
         content = response.choices[0].message.content or ""
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"AI 生成失败：{exc}")
+        http_error = deepseek_error_to_http(exc)
+        if http_error.status_code == 502:
+            http_error.detail = f"AI 生成失败：{exc}"
+        raise http_error from exc
 
     text = str(content).replace("```json", "").replace("```", "").strip()
     start = text.find("{")
@@ -6741,6 +7142,190 @@ def leave_community(community_id: int, request: CommunityMemberRequest) -> dict:
     except sqlite3.Error as exc:
         raise HTTPException(status_code=500, detail=f"退出社群失败: {exc}")
     return {"status": "ok", "community": _community_payload(row)}
+
+
+def _community_post_payload(row: sqlite3.Row, user_id: str) -> dict:
+    return {
+        "id": row["id"],
+        "community_id": row["community_id"],
+        "post_type": row["post_type"],
+        "content": row["content"],
+        "item": row["item"] or "",
+        "price": round(float(row["price"]), 2) if row["price"] is not None else None,
+        "deadline": row["deadline"] or "",
+        "created_at": row["created_at"],
+        "is_mine": row["user_id"] == user_id,
+        "author": "我" if row["user_id"] == user_id else "社群成员",
+    }
+
+
+@app.get("/api/communities/{community_id}/posts")
+def list_community_posts(community_id: int, user_id: str = "default") -> dict:
+    """社群动态/拼单；只有加入社群后可见。"""
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn:
+            member = conn.execute(
+                "SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?",
+                (community_id, user_id),
+            ).fetchone()
+            if not member:
+                raise HTTPException(status_code=403, detail="先加入社群才能查看动态")
+            rows = conn.execute(
+                """
+                SELECT id, community_id, user_id, post_type, content, item,
+                       price, deadline, created_at
+                FROM community_posts
+                WHERE community_id = ?
+                ORDER BY id DESC
+                LIMIT 50
+                """,
+                (community_id,),
+            ).fetchall()
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"读取社群动态失败: {exc}")
+    return {
+        "status": "ok",
+        "community_id": community_id,
+        "posts": [_community_post_payload(row, user_id) for row in rows],
+    }
+
+
+@app.post("/api/communities/{community_id}/posts")
+def create_community_post(community_id: int, request: CommunityPostRequest) -> dict:
+    user_id = (request.user_id or "default").strip() or "default"
+    post_type = request.post_type if request.post_type in ("post", "groupbuy") else "post"
+    content = (request.content or "").strip()
+    item = (request.item or "").strip()
+    if post_type == "post" and not content:
+        raise HTTPException(status_code=400, detail="动态内容不能为空")
+    if post_type == "groupbuy" and not (item or content):
+        raise HTTPException(status_code=400, detail="拼单至少写一下物品或说明")
+    if len(content) > 500 or len(item) > 80:
+        raise HTTPException(status_code=400, detail="内容太长了")
+    price = request.price
+    if price is not None and (not math.isfinite(float(price)) or float(price) < 0):
+        raise HTTPException(status_code=400, detail="价格不能为负数")
+    deadline = (request.deadline or "").strip()[:80] or None
+    created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        with closing(connect_db()) as conn, conn:
+            member = conn.execute(
+                "SELECT 1 FROM community_members WHERE community_id = ? AND user_id = ?",
+                (community_id, user_id),
+            ).fetchone()
+            if not member:
+                raise HTTPException(status_code=403, detail="先加入社群才能发帖")
+            cursor = conn.execute(
+                """
+                INSERT INTO community_posts
+                    (community_id, user_id, post_type, content, item, price,
+                     deadline, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    community_id,
+                    user_id,
+                    post_type,
+                    content or item,
+                    item or None,
+                    None if price is None else round(float(price), 2),
+                    deadline,
+                    created_at,
+                ),
+            )
+            row = conn.execute(
+                """
+                SELECT id, community_id, user_id, post_type, content, item,
+                       price, deadline, created_at
+                FROM community_posts WHERE id = ?
+                """,
+                (cursor.lastrowid,),
+            ).fetchone()
+    except HTTPException:
+        raise
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"发布失败: {exc}")
+    return {"status": "ok", "post": _community_post_payload(row, user_id)}
+
+
+@app.delete("/api/community-posts/{post_id}")
+def delete_community_post(post_id: int, user_id: str = "default") -> dict:
+    user_id = (user_id or "default").strip() or "default"
+    try:
+        with closing(connect_db()) as conn, conn:
+            cursor = conn.execute(
+                "DELETE FROM community_posts WHERE id = ? AND user_id = ?",
+                (post_id, user_id),
+            )
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"删除动态失败: {exc}")
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="这条动态不存在或不是你的")
+    return {"status": "ok", "deleted": post_id}
+
+
+@app.get("/api/export")
+def export_user_data(user_id: str = "default") -> dict:
+    """导出当前用户的数据为 JSON，用于本地备份。"""
+    user_id = (user_id or "default").strip() or "default"
+    tables = [
+        ("budgets", "user_id"),
+        ("meal_logs", "user_id"),
+        ("meal_plans", "user_id"),
+        ("diary_logs", "user_id"),
+        ("weight_logs", "user_id"),
+        ("exercise_logs", "user_id"),
+        ("dorm_profiles", "user_id"),
+        ("dorm_custom_recipes", "user_id"),
+        ("scene_schedules", "user_id"),
+    ]
+    data = {}
+    try:
+        with closing(connect_db()) as conn:
+            for table, column in tables:
+                rows = conn.execute(
+                    f"SELECT * FROM {table} WHERE {column} = ?", (user_id,)
+                ).fetchall()
+                data[table] = [dict(row) for row in rows]
+            data["photos"] = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT id, filename, content_type, byte_size, created_at FROM photos WHERE user_id = ?",
+                    (user_id,),
+                ).fetchall()
+            ]
+            data["communities_created"] = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT id, name, school, description, created_at FROM communities WHERE created_by = ?",
+                    (user_id,),
+                ).fetchall()
+            ]
+            data["community_memberships"] = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT community_id, joined_at FROM community_members WHERE user_id = ?",
+                    (user_id,),
+                ).fetchall()
+            ]
+            data["community_posts"] = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT id, community_id, post_type, content, item, price, deadline, created_at FROM community_posts WHERE user_id = ?",
+                    (user_id,),
+                ).fetchall()
+            ]
+    except sqlite3.Error as exc:
+        raise HTTPException(status_code=500, detail=f"导出数据失败: {exc}")
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "exported_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "data": data,
+    }
 
 
 @app.get("/api/dorm-profile")
@@ -7150,17 +7735,8 @@ def chat(request: ChatRequest) -> ChatResponse:
     except RuntimeError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     except Exception as exc:
-        status_code = getattr(exc, "status_code", None)
-        if status_code == 401 or "Authentication" in type(exc).__name__:
-            raise HTTPException(
-                status_code=401,
-                detail="DeepSeek API Key 无效或已过期，请重新填写。",
-            ) from exc
         print(f"[API错误] {type(exc).__name__}: {exc}")
-        raise HTTPException(
-            status_code=502,
-            detail="Agent 调用失败，请检查 API Key、网络和后端日志。",
-        ) from exc
+        raise deepseek_error_to_http(exc) from exc
 
     return ChatResponse(reply=reply, scene=scene)
 
