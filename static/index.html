@@ -92,7 +92,8 @@
       --line: rgba(80, 100, 86, 0.09);
       --glass: rgba(255, 252, 245, 0.62);
       --shadow: 0 24px 70px rgba(71, 91, 76, 0.14);
-      --font: "MiSans", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+      --font: "LXGW WenKai", "MiSans", "Microsoft YaHei UI", "PingFang SC",
+        sans-serif;
     }
 
     html[data-theme="latte"] {
@@ -1942,7 +1943,7 @@
       .data-cards {
         top: calc(12px + env(safe-area-inset-top));
         right: 10px;
-        width: 172px;
+        width: 196px;
         gap: 7px;
       }
 
@@ -1964,7 +1965,16 @@
       }
 
       .data-card-top {
+        flex-direction: row;
+        align-items: center;
         gap: 4px;
+      }
+
+      .data-sub {
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .data-main {
@@ -6215,6 +6225,41 @@
       }
     }
 
+
+    /* ---------- 小字注释统一放大（保持主次比例） ---------- */
+    .api-sub { font-size: 13px; }
+    .api-hint { font-size: 12px; }
+    .form-hint { font-size: 12px; }
+    .settings-cache-note { font-size: 11.5px; }
+    .data-label { font-size: 13px; }
+    .data-sub { font-size: 12px; }
+    .journal-entry-top { font-size: 11.5px; }
+    .record-item-meta { font-size: 11px; }
+    .community-item-meta { font-size: 11px; }
+    .community-item-desc { font-size: 11.5px; }
+    .community-post-top { font-size: 10.5px; }
+    .community-post-item p { font-size: 12.5px; }
+    .community-comment { font-size: 11.5px; }
+    .community-rule { font-size: 10.5px; }
+    .community-hero-copy p:last-child { font-size: 12px; }
+    .community-season-chip { font-size: 10.5px; }
+    .dorm-budget { font-size: 12.5px; }
+    .dorm-source-note { font-size: 11.5px; }
+    .dorm-storage-line { font-size: 12px; }
+    .dorm-tag { font-size: 11px; }
+    .manual-weight-tip { font-size: 13.5px; }
+    .manual-cook-hint { font-size: 11.5px; }
+    .manual-weight-guide summary { font-size: 12.5px; }
+    .manual-weight-guide-body span { font-size: 12px; }
+    .month-legend { font-size: 11px; }
+    .month-chart-note { font-size: 11.5px; }
+    .day-detail { font-size: 12.5px; }
+    .exercise-meta { font-size: 11px; }
+    .feature-status-item span:not(.feature-badge) { font-size: 10.5px; }
+    .feature-badge { font-size: 10px; }
+    .dorm-kicker { font-size: 11.5px; }
+    .community-hero-eyebrow { font-size: 10.5px; }
+    .page-eyebrow { font-size: 11px; }
   </style>
 </head>
 <body>
@@ -6388,7 +6433,7 @@
           id="input"
           rows="1"
           maxlength="500"
-          placeholder="告诉我你吃了什么，或现在想去哪里…"
+          placeholder="吃了什么？或想去哪里…"
           autocomplete="off"
           required
         ></textarea>
@@ -11664,7 +11709,7 @@
             canvas.parent(communityP5Host);
             p.pixelDensity(1);
             p.noLoop();
-            p.textFont("MiSans");
+            p.textFont("LXGW WenKai");
           };
           p.draw = () => {
             p.clear();
@@ -13155,7 +13200,7 @@
             canvas.parent(monthChartEl);
             p.pixelDensity(1);
             p.noLoop();
-            p.textFont("MiSans");
+            p.textFont("LXGW WenKai");
           };
           p.draw = () => drawMonthChart(p);
           window.__doulvRedrawMonthChart = () => p.redraw();
@@ -13299,7 +13344,7 @@
         ];
 
         p.noStroke();
-        p.textFont("MiSans");
+        p.textFont("LXGW WenKai");
         rows.forEach((row) => {
           p.fill(120, 115, 102);
           p.textAlign(p.RIGHT, p.CENTER);
@@ -13346,7 +13391,7 @@
             canvas.parent(balanceP5Host);
             p.pixelDensity(1);
             p.noLoop();
-            p.textFont("MiSans");
+            p.textFont("LXGW WenKai");
           };
           p.draw = () => drawBalanceChart(p);
           balanceP5 = p;
@@ -17888,7 +17933,7 @@
           // 手机竖屏把镜头拉远一点，避免角色和右侧卡片重叠。
           const mobile = buddyZone.clientWidth < 480;
           orbit.radius = mobile ? 9.4 : 7.5;
-          orbit.shift = mobile ? 1.0 : 0;
+          orbit.shift = mobile ? 1.2 : 0;
           applyCameraOrbit();
         }
 
