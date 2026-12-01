@@ -2418,6 +2418,19 @@
       transform: scale(0.98);
     }
 
+    .avatar-upload-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .avatar-upload-row .ghost-button {
+      flex: 1;
+      height: 38px;
+      font-family: inherit;
+      font-size: 11.5px;
+    }
+
     .avatar-option img {
       width: 100%;
       aspect-ratio: 1;
@@ -4633,6 +4646,17 @@
       font-size: 9.5px;
       font-weight: 800;
       letter-spacing: 0.12em;
+    }
+
+    .community-season-chip {
+      display: inline-flex;
+      margin: 0 0 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(var(--accent), 0.12);
+      color: var(--accent-deep);
+      font-size: 9.5px;
+      font-weight: 700;
     }
 
     .community-hero-copy strong {
@@ -6985,6 +7009,7 @@
       <div id="community-p5" aria-hidden="true"></div>
       <div class="community-hero-copy">
         <p class="community-hero-eyebrow">FIND YOUR PEOPLE</p>
+        <span class="community-season-chip" id="community-season-chip">秋日校园</span>
         <strong>同校、同校区、同一段减脂路</strong>
         <p>搜索社群、创建社群，加入后聊天、聊经验、拼单。</p>
       </div>
@@ -7474,6 +7499,12 @@
         <button type="button" class="avatar-mode-tab" data-avatar-mode="3d" aria-pressed="false">3D 可转</button>
       </div>
       <div class="avatar-grid" id="avatar-grid" role="listbox" aria-label="选择 3D 形象"></div>
+      <div class="avatar-upload-row">
+        <input type="file" id="avatar-upload-input" accept="image/jpeg,image/png,image/webp" hidden>
+        <button class="ghost-button" id="avatar-upload-pick" type="button">上传自己的头像</button>
+        <button class="ghost-button" id="avatar-upload-clear" type="button">恢复 IP 形象</button>
+      </div>
+      <p class="api-hint">上传的头像只保存在本机；选择上面的 IP 形象会恢复默认头像。</p>
     </div>
   </section>
 
@@ -7959,6 +7990,9 @@
       const avatarModal = $("avatar-modal");
       const avatarCloseButton = $("avatar-close");
       const avatarGrid = $("avatar-grid");
+      const avatarUploadInput = $("avatar-upload-input");
+      const avatarUploadPick = $("avatar-upload-pick");
+      const avatarUploadClear = $("avatar-upload-clear");
       const avatarModeTabs = Array.from(document.querySelectorAll(".avatar-mode-tab"));
 
       const scienceChip = $("science-chip");
@@ -9069,6 +9103,27 @@
         });
       }
 
+      function customAvatarKey() {
+        return `doulv_custom_avatar:${currentUserId}`;
+      }
+
+      function readCustomAvatar() {
+        try {
+          return localStorage.getItem(customAvatarKey()) || "";
+        } catch (_) {
+          return "";
+        }
+      }
+
+      function writeCustomAvatar(url) {
+        try {
+          if (url) localStorage.setItem(customAvatarKey(), url);
+          else localStorage.removeItem(customAvatarKey());
+        } catch (_) {
+          // 隐私模式下只显示本次会话。
+        }
+      }
+
       function currentAvatarId() {
         return typeof window.__doulvGetCharacter === "function"
           ? window.__doulvGetCharacter()
@@ -9103,6 +9158,7 @@
       function selectAvatar(id) {
         const meta = DOULV_AVATARS.find((item) => item.id === id);
         if (!meta) return;
+        writeCustomAvatar("");
         if (typeof window.__doulvSetCharacter === "function") {
           window.__doulvSetCharacter(id);
         } else {
@@ -9116,6 +9172,41 @@
         updateFallbackImage();
         closeAvatarModal();
         showToast(`形象换成「${meta.name}」啦。`, 2800);
+      }
+
+      async function uploadCustomAvatar() {
+        const file = avatarUploadInput.files && avatarUploadInput.files[0];
+        if (!file) return;
+        const error = validatePhotoFile(file);
+        if (error) {
+          showToast(error, 3200);
+          return;
+        }
+        avatarUploadPick.disabled = true;
+        avatarUploadPick.textContent = "上传中…";
+        try {
+          const uploaded = await uploadPhoto(file);
+          writeCustomAvatar(uploaded.url);
+          profileAvatar.src = uploaded.url;
+          activityAvatar.src = uploaded.url;
+          renderAvatarGrid();
+          closeAvatarModal();
+          showToast("头像已换成本地照片。", 3200);
+        } catch (err) {
+          showToast(err.message || "头像上传失败。", 3600);
+        } finally {
+          avatarUploadPick.disabled = false;
+          avatarUploadPick.textContent = "上传自己的头像";
+          avatarUploadInput.value = "";
+        }
+      }
+
+      function clearCustomAvatar() {
+        writeCustomAvatar("");
+        renderAvatarGrid();
+        profileAvatar.src = currentAvatarImage();
+        activityAvatar.src = currentAvatarImage();
+        showToast("已恢复 IP 形象。", 2800);
       }
 
       function openAvatarModal() {
@@ -10560,6 +10651,8 @@
       }
 
       function currentAvatarImage() {
+        const custom = readCustomAvatar();
+        if (custom) return custom;
         const meta = DOULV_AVATARS.find((item) => item.id === currentAvatarId());
         return (meta && meta.image) || "/static/avatars/hamster.webp";
       }
@@ -11543,6 +11636,20 @@
         }
       }
 
+      function communitySeasonInfo() {
+        const month = new Date().getMonth() + 1;
+        if (month >= 3 && month <= 5) {
+          return { key: "spring", label: "🌸 春日校园", petal: [232, 170, 184] };
+        }
+        if (month >= 6 && month <= 8) {
+          return { key: "summer", label: "☀️ 夏日校园", petal: [240, 190, 100] };
+        }
+        if (month >= 9 && month <= 11) {
+          return { key: "autumn", label: "🍂 秋日校园", petal: [214, 150, 84] };
+        }
+        return { key: "winter", label: "❄️ 冬日校园", petal: [180, 210, 225] };
+      }
+
       function initCommunityVisual() {
         if (!window.p5 || !communityP5Host) return;
         new window.p5((p) => {
@@ -11552,7 +11659,7 @@
             canvas.parent(communityP5Host);
             p.pixelDensity(1);
             p.noLoop();
-            p.textFont("sans-serif");
+            p.textFont("MiSans");
           };
           p.draw = () => {
             p.clear();
@@ -11568,6 +11675,43 @@
             p.circle(w * 0.2, h * 0.36, h * 0.95);
             p.fill(secondary[0], secondary[1], secondary[2], 14);
             p.circle(w * 0.85, h * 0.78, h * 1.1);
+
+            const season = communitySeasonInfo();
+            if (season.key === "spring") {
+              for (let i = 0; i < 12; i += 1) {
+                p.fill(season.petal[0], season.petal[1], season.petal[2], 120);
+                p.ellipse(
+                  w * (0.08 + i * 0.075),
+                  h * (0.18 + (i % 4) * 0.18),
+                  5,
+                  3
+                );
+              }
+            } else if (season.key === "summer") {
+              p.fill(240, 190, 100, 70);
+              p.circle(w * 0.84, h * 0.22, 46);
+              p.fill(240, 190, 100, 35);
+              p.circle(w * 0.84, h * 0.22, 67);
+            } else if (season.key === "autumn") {
+              for (let i = 0; i < 9; i += 1) {
+                p.fill(season.petal[0], season.petal[1], season.petal[2], 125);
+                p.ellipse(
+                  w * (0.08 + i * 0.1),
+                  h * (0.2 + (i % 3) * 0.2),
+                  7,
+                  4
+                );
+              }
+            } else {
+              for (let i = 0; i < 16; i += 1) {
+                p.fill(255, 255, 255, 155);
+                p.circle(
+                  w * (0.05 + (i * 0.063) % 0.9),
+                  h * (0.12 + (i * 0.17) % 0.72),
+                  i % 3 === 0 ? 3 : 2
+                );
+              }
+            }
 
             // 右侧校园建筑剪影
             p.fill(255, 255, 255, 115);
@@ -11638,6 +11782,8 @@
 
       function refreshCommunityPage() {
         if (communityDate) communityDate.textContent = formatDateCN(new Date());
+        const seasonChip = document.getElementById("community-season-chip");
+        if (seasonChip) seasonChip.textContent = communitySeasonInfo().label;
         loadCommunityData();
         window.__doulvCommunityRedraw?.();
         window.__doulvBalanceRedraw?.();
@@ -13029,7 +13175,7 @@
             canvas.parent(monthChartEl);
             p.pixelDensity(1);
             p.noLoop();
-            p.textFont("sans-serif");
+            p.textFont("MiSans");
           };
           p.draw = () => drawMonthChart(p);
           window.__doulvRedrawMonthChart = () => p.redraw();
@@ -13173,7 +13319,7 @@
         ];
 
         p.noStroke();
-        p.textFont("sans-serif");
+        p.textFont("MiSans");
         rows.forEach((row) => {
           p.fill(120, 115, 102);
           p.textAlign(p.RIGHT, p.CENTER);
@@ -13220,7 +13366,7 @@
             canvas.parent(balanceP5Host);
             p.pixelDensity(1);
             p.noLoop();
-            p.textFont("sans-serif");
+            p.textFont("MiSans");
           };
           p.draw = () => drawBalanceChart(p);
           balanceP5 = p;
@@ -15361,6 +15507,9 @@
       });
 
       avatarButton.addEventListener("click", openAvatarModal);
+      avatarUploadPick.addEventListener("click", () => avatarUploadInput.click());
+      avatarUploadInput.addEventListener("change", uploadCustomAvatar);
+      avatarUploadClear.addEventListener("click", clearCustomAvatar);
       avatarModeTabs.forEach((tab) => {
         tab.addEventListener("click", () => {
           const mode = tab.dataset.avatarMode === "3d" ? "3d" : "sprite";
