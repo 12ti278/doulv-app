@@ -47,7 +47,7 @@ MAX_TOOL_ROUNDS = 5
 # system prompt 和 tools 定义每轮仍然完整发送。
 MAX_HISTORY_MESSAGES = 10
 
-UNKNOWN_FOOD_NOTE = "这道菜我没见过，我按通用快餐给你估算的，可能不太准哦"
+AI_ESTIMATE_DISCLAIMER = "这是估算，不是秤量值；知道实际克数可以在记录里改。"
 
 BASE_DIR = Path(__file__).resolve().parent
 # 运行数据目录：本地默认代码目录；Render/Railway 用 DOULV_DATA_DIR
@@ -460,11 +460,6 @@ FOOD_TABLE = {
         "iron": "medium", "calcium": "high", "zinc": "medium",
     },
 }
-DEFAULT_FOOD = {
-    "kcal": 500, "protein_g": 20, "carb_g": 50, "fat_g": 20,
-    "protein_level": 1, "sodium": 1, "veg": 0,
-    "iron": "medium", "calcium": "low", "zinc": "medium",
-}
 
 # 手动记录用的常见食物库：每 100g 的估算值，用于按用户填写的克数换算。
 # 数据参考《中国食物成分表》常见品类与市售包装营养标签，属于估算值。
@@ -667,9 +662,17 @@ def match_manual_food(query: str) -> dict | None:
             normalized_key = _normalize_food_query(key)
             if len(normalized_key) < 2:
                 continue
-            if normalized_key in normalized:
+            # 避免“宿舍自制豆腐锅”因为含“豆腐”就被当成 150g 豆腐：
+            # 只接受长度接近的包含匹配（最多多/少两个字）。
+            if (
+                normalized_key in normalized
+                and len(normalized) <= len(normalized_key) + 2
+            ):
                 score = 50 + len(normalized_key)
-            elif normalized in normalized_key:
+            elif (
+                normalized in normalized_key
+                and len(normalized_key) <= len(normalized) + 2
+            ):
                 score = 40 + len(normalized)
             else:
                 continue
@@ -677,6 +680,19 @@ def match_manual_food(query: str) -> dict | None:
                 best_score = score
                 best = entry
     return best
+
+
+def _online_name_matches(query: str, product_name: str) -> bool:
+    """避免 Open Food Facts 把无关的英文商品当成中文菜名返回。"""
+    normalized_query = _normalize_food_query(query)
+    normalized_name = _normalize_food_query(product_name)
+    if not normalized_query or not normalized_name:
+        return False
+    if normalized_query in normalized_name or normalized_name in normalized_query:
+        return True
+    query_tokens = set(re.findall(r"[a-z0-9]+", normalized_query))
+    name_tokens = set(re.findall(r"[a-z0-9]+", normalized_name))
+    return bool(query_tokens & name_tokens)
 
 
 def fetch_online_food(query: str) -> dict | None:
@@ -690,6 +706,11 @@ def fetch_online_food(query: str) -> dict | None:
 
     result = None
     is_barcode = bool(re.fullmatch(r"\d{8,14}", normalized))
+    # Open Food Facts 的中文检索质量很差，常把英文奶酪当成“豆腐锅”。
+    # 中文菜名直接交给本地库/DeepSeek；条形码仍然照常查。
+    if not is_barcode and re.search(r"[一-鿿]", normalized):
+        _remote_food_cache[cache_key] = None
+        return None
     try:
         if is_barcode:
             url = (
@@ -746,6 +767,8 @@ def fetch_online_food(query: str) -> dict | None:
                 product.get("product_name")
                 or (f"条码 {normalized}" if is_barcode else normalized)
             ).strip()[:60]
+            if not is_barcode and not _online_name_matches(normalized, name):
+                continue
             result = {
                 "name": name,
                 "category": "包装食品",
@@ -2087,14 +2110,19 @@ SYSTEM_PROMPT = (
     "才允许记录饮食。"
     "如果用户只给了金额，却没有说明吃了或喝了什么，也不要调用 record_meal，"
     "先问清楚具体食物；只有明确是非餐饮开销时才用 record_expense。"
-    "当 record_meal 返回 is_default_estimate=true 时，说明 FOOD_TABLE 里没有这道菜，"
-    "绝对不要自己发明热量、蛋白质、碳水或脂肪数据；"
-    "必须使用工具返回的默认估算值（热量 500 kcal，蛋白质 20g，碳水 50g，脂肪 20g），"
-    "并在回复中原样加上这句话：“"
-    + UNKNOWN_FOOD_NOTE
-    + "”。如果 record_meal 返回 is_default_estimate=false，则不要加这句话。"
-    "如果 plan_meal 返回 is_default_estimate=true，同样要说明这是默认估算，"
-    "并加上同一句提示。"
+    "用户说到份量时必须保留原话：一碗、一份、半份、150g、一个拳头、两个鸡蛋等，"
+    "调用 record_meal 或 plan_meal 时放进 portion_text，不要自己换算后丢掉，"
+    "也不要替用户编造没说过的份量。"
+    "当 record_meal 返回 estimate_source='ai' 时，说明本地食物库没有这道菜，"
+    "后端已用用户自己的 DeepSeek Key 做了结构化估算。绝对不要自己另算或改写数字；"
+    "回复中必须说明“这是 AI 估算，不是秤量值”，并带上工具返回的 estimate_confidence、"
+    "estimate_low_kcal/estimate_high_kcal 区间；如果 portion_assumed=true，"
+    "要补一句“这次按常见一份估算，说一碗/150g 可以更准”。"
+    "当 record_meal 返回 estimate_source='local_db' 时，说明是按本地常见食物库和用户份量换算的，"
+    "直接使用工具返回数据，不要重复说 AI 估算。"
+    "当 record_meal 或 plan_meal 返回 status='needs_input' 时，"
+    "说明本地库和 AI 都没有可靠估算，绝对不要编造热量或声称已记录；"
+    "先简短问用户份量（一碗/一份/150g），或建议用手动记一餐填写每 100g 营养。"
     "如果用户倾诉情绪（烦、累、开心、压力大等）并且明确说已经吃了什么，"
     "先调用 log_diary，再调用 record_meal；如果只是说“想吃/好想点”，"
     "不要记录饮食。"
@@ -2200,6 +2228,7 @@ TOOLS = [
             "name": "record_meal",
             "description": (
                 "记录一条饮食并写入数据库，同时估算热量和营养等级。"
+                "本地库没有这道菜时，会用用户自己的 Key 做结构化 AI 估算。"
                 "用户说吃了/喝了什么时调用。"
             ),
             "parameters": {
@@ -2208,6 +2237,13 @@ TOOLS = [
                     "food_name": {
                         "type": "string",
                         "description": "食物或饮品的名称，例如：黄焖鸡、食堂一荤两素",
+                    },
+                    "portion_text": {
+                        "type": "string",
+                        "description": (
+                            "用户原话里的份量，例如：一碗、一份、半份、150g、"
+                            "一个拳头、两个鸡蛋。用户没说就不填，不要自己编。"
+                        ),
                     },
                     "amount_yuan": {
                         "type": "number",
@@ -2397,6 +2433,13 @@ TOOLS = [
                         "type": "string",
                         "description": "计划吃的食物名称，例如：食堂一荤两素",
                     },
+                    "portion_text": {
+                        "type": "string",
+                        "description": (
+                            "用户原话里的份量，例如：一碗、一份、150g；"
+                            "用户没说就不填，不要自己编。"
+                        ),
+                    },
                     "amount_yuan": {
                         "type": "number",
                         "description": "预计花费金额（元）",
@@ -2494,6 +2537,10 @@ TOOLS = [
                         "type": "string",
                         "description": "食物或饮品名称，例如：炸鸡、奶茶、火锅",
                     },
+                    "portion_text": {
+                        "type": "string",
+                        "description": "用户原话里的份量，例如：一份、一碗、150g；没说就不填",
+                    },
                     "amount_yuan": {
                         "type": "number",
                         "description": "这顿预计花费（元），用户没提就不填",
@@ -2586,7 +2633,13 @@ def init_db() -> None:
                 protein_g REAL NOT NULL DEFAULT 0,
                 carb_g REAL NOT NULL DEFAULT 0,
                 fat_g REAL NOT NULL DEFAULT 0,
-                photo_id INTEGER
+                photo_id INTEGER,
+                estimate_source TEXT NOT NULL DEFAULT 'local',
+                estimate_confidence TEXT,
+                estimate_low_kcal INTEGER,
+                estimate_high_kcal INTEGER,
+                estimate_note TEXT,
+                portion_text TEXT
             )
             """
         )
@@ -2604,6 +2657,12 @@ def init_db() -> None:
             "carb_g": "REAL NOT NULL DEFAULT 0",
             "fat_g": "REAL NOT NULL DEFAULT 0",
             "photo_id": "INTEGER",
+            "estimate_source": "TEXT NOT NULL DEFAULT 'local'",
+            "estimate_confidence": "TEXT",
+            "estimate_low_kcal": "INTEGER",
+            "estimate_high_kcal": "INTEGER",
+            "estimate_note": "TEXT",
+            "portion_text": "TEXT",
         }
         for column, definition in new_columns.items():
             if column not in existing_columns:
@@ -2639,20 +2698,6 @@ def init_db() -> None:
                     f"%{keyword}%",
                 ),
             )
-
-        # 旧版本中完全匹配不到食物字典的记录，补默认宏量营养素。
-        conn.execute(
-            """
-            UPDATE meal_logs
-            SET protein_g = ?, carb_g = ?, fat_g = ?
-            WHERE protein_g = 0 AND carb_g = 0 AND fat_g = 0
-            """,
-            (
-                DEFAULT_FOOD["protein_g"],
-                DEFAULT_FOOD["carb_g"],
-                DEFAULT_FOOD["fat_g"],
-            ),
-        )
 
         conn.execute(
             """
@@ -3036,26 +3081,455 @@ def calculate_macro_grams(kcal: int, energy_ratio: float, kcal_per_gram: int) ->
     return float(grams.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
-def lookup_food_match(food_name: str) -> tuple[dict, str | None]:
-    """按食物名称匹配营养数据，并返回命中的字典键（未命中为 None）。
+def lookup_food_match(food_name: str) -> tuple[dict | None, str | None]:
+    """按食物名称匹配营养数据，并返回命中的字典键。
 
-    返回值里的第二个元素让工具层能明确告诉模型“这是默认估算”，
-    从而避免模型自己编造未知食物的热量和宏量营养素。
+    未命中时返回 ``(None, None)``，不再返回固定的 500 kcal 默认值。
+    调用方必须改用常见食物库按份量换算，或让用户自己的 DeepSeek Key
+    做结构化估算；两者都不可用时要求用户补充份量/手动录入。
     """
     normalized = food_name.strip()
     if normalized in FOOD_TABLE:
         return dict(FOOD_TABLE[normalized]), normalized
 
     for keyword, nutrition in FOOD_TABLE.items():
-        if keyword in normalized or normalized in keyword:
+        # 只接受“黄焖鸡米饭”这类在原菜名后加一两个字的匹配，
+        # 避免“宿舍自制豆腐煲”被误判成 120 kcal 的“豆腐”。
+        if keyword in normalized and len(normalized) <= len(keyword) + 2:
+            return dict(nutrition), keyword
+        if normalized in keyword and len(keyword) <= len(normalized) + 2:
             return dict(nutrition), keyword
 
-    return dict(DEFAULT_FOOD), None
+    return None, None
 
 
 def lookup_food(food_name: str) -> dict:
-    """按食物名称匹配热量和营养等级；匹配不到时返回默认值。"""
-    return lookup_food_match(food_name)[0]
+    """只取营养等级信息；未命中时返回低等级占位，不伪造热量。"""
+    nutrition, _ = lookup_food_match(food_name)
+    return nutrition or {
+        "protein_level": 0, "sodium": 0, "veg": 0,
+        "iron": "low", "calcium": "low", "zinc": "low",
+    }
+
+
+_CN_PORTION_NUMBERS = {
+    "半": 0.5, "一": 1.0, "两": 2.0, "二": 2.0, "三": 3.0,
+    "四": 4.0, "五": 5.0, "六": 6.0, "七": 7.0, "八": 8.0,
+    "九": 9.0, "十": 10.0,
+}
+_PORTION_UNIT_DEFAULT_G = {
+    "碗": 250.0, "份": 300.0, "盘": 250.0, "杯": 250.0,
+    "个": 100.0, "块": 100.0, "根": 150.0, "片": 50.0,
+    "盒": 250.0, "袋": 100.0, "包": 100.0, "勺": 15.0,
+    "拳头": 150.0, "掌心": 100.0, "把": 30.0,
+    "串": 50.0, "只": 100.0, "条": 100.0, "张": 50.0,
+}
+_PORTION_PATTERN = re.compile(
+    r"(\d+(?:\.\d+)?|半|一|两|二|三|四|五|六|七|八|九|十)\s*"
+    r"(碗|份|盘|杯|个|块|根|片|盒|袋|包|勺|拳头|掌心|把|串|只|条|张)"
+)
+_GRAM_PATTERN = re.compile(r"(\d+(?:\.\d+)?)\s*(?:g|G|克|ml|毫升|ML)")
+
+
+def parse_portion_grams(
+    portion_text: str | None, default_grams: float | None
+) -> float | None:
+    """把“一碗/半份/两个/150g/一个拳头”解析成估算克数。
+
+    只做常见口语换算，不假装精确；解析不出来时返回 None，交给
+    DeepSeek 结合食物名称和份量描述估算。
+    """
+    text = str(portion_text or "").strip()
+    if not text:
+        return None
+
+    gram_match = _GRAM_PATTERN.search(text)
+    if gram_match:
+        value = float(gram_match.group(1))
+        return value if 1 <= value <= 3000 else None
+
+    match = _PORTION_PATTERN.search(text)
+    if not match:
+        if default_grams and "半" in text:
+            return round(default_grams * 0.5, 1)
+        if default_grams and "大份" in text:
+            return round(default_grams * 1.25, 1)
+        if default_grams and "小份" in text:
+            return round(default_grams * 0.75, 1)
+        return None
+
+    raw_number, unit = match.group(1), match.group(2)
+    if raw_number in _CN_PORTION_NUMBERS:
+        count = _CN_PORTION_NUMBERS[raw_number]
+    else:
+        count = float(raw_number)
+    if count <= 0:
+        return None
+
+    base = default_grams if default_grams else _PORTION_UNIT_DEFAULT_G.get(unit)
+    if not base:
+        return None
+    return round(max(1.0, min(3000.0, count * float(base))), 1)
+
+
+def _estimate_range(kcal: float, low=None, high=None) -> tuple[int, int]:
+    """保证热量区间包含中心值，并限制在合理范围内。"""
+    center = max(1, int(round(kcal)))
+    try:
+        low_value = int(round(float(low))) if low is not None else int(center * 0.8)
+        high_value = int(round(float(high))) if high is not None else int(center * 1.2)
+    except (TypeError, ValueError):
+        low_value, high_value = int(center * 0.8), int(center * 1.2)
+    low_value = max(0, min(low_value, center))
+    high_value = max(center, high_value)
+    if high_value - low_value < max(30, int(center * 0.15)):
+        low_value = max(0, center - max(30, int(center * 0.15)))
+        high_value = center + max(30, int(center * 0.15))
+    return low_value, high_value
+
+
+def _infer_food_category(food_name: str) -> tuple[str, set[str]]:
+    """粗分品类和标记，只用于钠/蔬菜等级和提示，不影响热量。"""
+    name = str(food_name or "")
+    flags: set[str] = set()
+    if any(word in name for word in ("奶茶", "饮料", "咖啡", "果汁", "可乐")):
+        return "饮品", {"sugar"} if "无糖" not in name else set()
+    if any(word in name for word in ("沙拉", "青菜", "蔬菜", "西兰花", "生菜")):
+        flags.add("veg")
+        return "蔬菜", flags
+    if any(word in name for word in ("炸", "薯条", "油条")):
+        flags.add("fried")
+    if any(word in name for word in ("辣", "麻辣", "火锅", "烧烤", "卤")):
+        flags.add("sodium")
+    if any(word in name for word in ("蛋糕", "甜", "冰淇淋", "巧克力")):
+        flags.add("sugar")
+    if any(word in name for word in ("食堂", "快餐", "外卖", "汉堡", "披萨")):
+        return "快餐", flags
+    return "家常菜", flags
+
+
+def estimate_food_from_manual_db(
+    food_name: str,
+    portion_text: str | None = None,
+    explicit_quantity_g: float | None = None,
+) -> dict | None:
+    """用本地 131 条常见食物库按克数估算；未命中返回 None。"""
+    entry = match_manual_food(food_name)
+    if entry is None:
+        return None
+
+    portion_grams = explicit_quantity_g
+    if portion_grams is None:
+        portion_grams = parse_portion_grams(portion_text, entry.get("portion_g"))
+    assumed = portion_grams is None
+    if assumed:
+        portion_grams = float(entry.get("portion_g") or 100.0)
+    portion_grams = max(1.0, min(3000.0, float(portion_grams)))
+
+    factor = portion_grams / 100.0
+    per_100g = entry["per_100g"]
+    total = {
+        "kcal": int(round(float(per_100g["kcal"]) * factor)),
+        "protein_g": round(float(per_100g["protein_g"]) * factor, 1),
+        "carb_g": round(float(per_100g["carb_g"]) * factor, 1),
+        "fat_g": round(float(per_100g["fat_g"]) * factor, 1),
+    }
+    protein_level, sodium_level, veg_level = _derive_meal_levels(total, entry)
+    low, high = _estimate_range(total["kcal"], total["kcal"] * 0.85, total["kcal"] * 1.15)
+    confidence = "high" if not assumed else "medium"
+    portion_label = str(entry.get("portion_label") or "一份")
+    serving = (
+        f"按你的份量约 {portion_grams:g}g"
+        if not assumed
+        else f"按常见「{portion_label}」约 {portion_grams:g}g"
+    )
+    note = (
+        f"按常见食物库「{entry['name']}」{serving}，估算约 {total['kcal']} kcal"
+        f"（{low}–{high}）。{AI_ESTIMATE_DISCLAIMER}"
+    )
+    return {
+        **total,
+        "protein_level": protein_level,
+        "sodium": sodium_level,
+        "veg": veg_level,
+        "iron": "medium" if protein_level >= 1 else "low",
+        "calcium": "medium" if "calcium" in set(entry.get("flags") or ()) else "low",
+        "zinc": "medium" if protein_level >= 1 else "low",
+        "estimate_source": "local_db",
+        "estimate_confidence": confidence,
+        "estimate_low_kcal": low,
+        "estimate_high_kcal": high,
+        "estimate_note": note,
+        "estimate_basis": f"本地常见食物库：{entry['name']}",
+        "portion_text": portion_text or "",
+        "portion_assumed": assumed,
+        "portion_grams": portion_grams,
+        "matched_food": entry["name"],
+    }
+
+
+def _parse_ai_number(value, field: str, minimum: float = 0.0, maximum: float = 5000.0) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"AI 估算缺少有效的 {field}")
+    if not math.isfinite(number) or number < minimum or number > maximum:
+        raise ValueError(f"AI 估算的 {field} 超出合理范围")
+    return number
+
+
+def estimate_food_with_ai(
+    food_name: str,
+    portion_text: str | None,
+    api_key: str,
+    quantity_g: float | None = None,
+) -> dict:
+    """让用户自己的 DeepSeek Key 对未收录食物做结构化营养估算。
+
+    只返回估算结果，不落库。调用方必须展示 confidence、区间和
+    “不是秤量值”的提示，不能把估算包装成精确值。
+    """
+    if not api_key or not api_key.strip():
+        raise RuntimeError("未提供 DeepSeek API Key，无法做 AI 估算")
+
+    portion_hint = str(portion_text or "").strip()
+    if quantity_g is not None:
+        portion_hint = (
+            f"{portion_hint}；用户给出的重量约 {float(quantity_g):g}g"
+            if portion_hint
+            else f"用户给出的重量约 {float(quantity_g):g}g"
+        )
+    if not portion_hint:
+        portion_hint = "用户没有说明份量，请按中国大学生常见的一人份估算，并标记 portion_assumed=true"
+
+    system_prompt = (
+        "你是严谨的中国食物营养估算器。只输出一个 JSON 对象，不要 markdown，不要解释。"
+        "根据食物名称、做法和用户口述份量，给出整份食物的估算。"
+        "必须遵守：1) 不能声称精确，必须给置信度和热量区间；"
+        "2) 用户给了克数或碗/份/个等份量时优先使用；没有份量时按常见一人份估算并标记；"
+        "3) 热量、蛋白质、碳水、脂肪之间的能量关系大致符合 4/4/9 kcal/g；"
+        "4) 中餐菜名按常见食堂/外卖做法估算，油炸、红烧、奶茶等不要低估；"
+        "5) grams 是这份食物的可食重量。"
+        "JSON 字段：food_name, serving_description, grams, kcal, protein_g, carb_g, fat_g,"
+        " confidence(low|medium|high), kcal_low, kcal_high, portion_assumed(bool), basis(一句依据)。"
+    )
+    user_prompt = (
+        f"食物：{food_name}\n份量描述：{portion_hint}\n"
+        "请给出整份的估算，不要按每 100g 输出。"
+    )
+    client = get_client(api_key).with_options(timeout=30.0, max_retries=1)
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        temperature=0.1,
+        max_tokens=500,
+        response_format={"type": "json_object"},
+    )
+    content = response.choices[0].message.content or ""
+    content = re.sub(r"```(?:json)?", "", content).replace("```", "").strip()
+    start, end = content.find("{"), content.rfind("}")
+    if start < 0 or end <= start:
+        raise ValueError("AI 没有返回可解析的营养估算")
+    data = json.loads(content[start:end + 1])
+    if not isinstance(data, dict):
+        raise ValueError("AI 营养估算格式不正确")
+
+    kcal = _parse_ai_number(data.get("kcal"), "热量", 1, 5000)
+    protein = _parse_ai_number(data.get("protein_g"), "蛋白质", 0, 300)
+    carb = _parse_ai_number(data.get("carb_g"), "碳水", 0, 300)
+    fat = _parse_ai_number(data.get("fat_g"), "脂肪", 0, 300)
+    grams = _parse_ai_number(data.get("grams", quantity_g), "重量", 1, 3000)
+    if quantity_g is not None:
+        grams = max(1.0, min(3000.0, float(quantity_g)))
+
+    confidence = str(data.get("confidence") or "medium").lower()
+    if confidence not in {"low", "medium", "high"}:
+        confidence = "medium"
+    low, high = _estimate_range(kcal, data.get("kcal_low"), data.get("kcal_high"))
+    assumed = (quantity_g is None and not portion_text) or bool(
+        data.get("portion_assumed", False)
+    )
+    if assumed:
+        # 没有份量时不允许标“高置信度”，并把区间放宽到至少 ±20%。
+        if confidence == "high":
+            confidence = "medium"
+        low = min(low, int(round(kcal * 0.8)))
+        high = max(high, int(round(kcal * 1.2)))
+    serving = str(data.get("serving_description") or f"约 {grams:g}g").strip()[:60]
+    basis = str(data.get("basis") or "按食物名称和常见做法估算").strip()[:160]
+
+    macros_kcal = protein * 4 + carb * 4 + fat * 9
+    if macros_kcal > 0 and abs(macros_kcal - kcal) / max(kcal, 1) > 0.45:
+        # 明显不自洽时以三大营养素反推热量，避免出现“500 kcal 但宏量只有 200 kcal”。
+        kcal = macros_kcal
+        low, high = _estimate_range(kcal, low, high)
+
+    total = {
+        "kcal": int(round(kcal)),
+        "protein_g": round(protein, 1),
+        "carb_g": round(carb, 1),
+        "fat_g": round(fat, 1),
+    }
+    category, flags = _infer_food_category(food_name)
+    protein_level, sodium_level, veg_level = _derive_meal_levels(
+        total, {"category": category, "flags": flags}
+    )
+    confidence_label = {"low": "低", "medium": "中", "high": "高"}[confidence]
+    note = (
+        f"本地食物库没有「{food_name}」，已用 DeepSeek 按「{serving}」估算："
+        f"约 {total['kcal']} kcal（{low}–{high}），置信度{confidence_label}。"
+        f"这是 AI 估算，不是秤量值；知道实际克数可以在记录里改。"
+    )
+    if assumed:
+        note += " 这次没给份量，我按常见一人份估算；说“一碗/150g”可以更准。"
+
+    return {
+        **total,
+        "protein_level": protein_level,
+        "sodium": sodium_level,
+        "veg": veg_level,
+        "iron": "medium" if protein_level >= 1 else "low",
+        "calcium": "low",
+        "zinc": "medium" if protein_level >= 1 else "low",
+        "estimate_source": "ai",
+        "estimate_confidence": confidence,
+        "estimate_low_kcal": low,
+        "estimate_high_kcal": high,
+        "estimate_note": note,
+        "estimate_basis": basis,
+        "serving_description": serving,
+        "grams": round(grams, 1),
+        "portion_text": portion_text or "",
+        "portion_assumed": assumed,
+        "portion_grams": round(grams, 1),
+        "matched_food": None,
+    }
+
+
+def resolve_food_nutrition(
+    food_name: str,
+    portion_text: str | None,
+    api_key: str | None,
+    explicit_quantity_g: float | None = None,
+) -> tuple[dict | None, dict]:
+    """按“本地表 → 本地食物库 → DeepSeek 估算”的顺序解析营养。
+
+    返回 ``(nutrition, meta)``。无法可靠估算时 nutrition 为 None，
+    meta 里带 needs_input=true，调用方不得写入数据库。
+    """
+    portion_text = str(portion_text or "").strip()[:60]
+    table_nutrition, matched = lookup_food_match(food_name)
+    manual_grams = None
+    manual_entry = match_manual_food(food_name)
+    if manual_entry:
+        manual_grams = parse_portion_grams(
+            portion_text, manual_entry.get("portion_g")
+        )
+    if explicit_quantity_g is not None:
+        manual_grams = float(explicit_quantity_g)
+
+    # 有明确份量时，优先用按每 100g 记录的本地食物库，避免“半份/一碗”被忽略。
+    if manual_entry is not None and manual_grams is not None:
+        nutrition = estimate_food_from_manual_db(
+            food_name, portion_text, explicit_quantity_g
+        )
+        if nutrition:
+            return nutrition, {
+                "estimate_source": nutrition["estimate_source"],
+                "needs_input": False,
+            }
+
+    # 用户说了份量但本地库解析不了（例如“一锅”“一电饭煲”），
+    # 不能退回“常见份量”假装准确，交给 AI 结合原话估算。
+    if portion_text and manual_grams is None and api_key:
+        try:
+            nutrition = estimate_food_with_ai(
+                food_name, portion_text, api_key, explicit_quantity_g
+            )
+            return nutrition, {"estimate_source": "ai", "needs_input": False}
+        except Exception as exc:  # noqa: BLE001
+            print(f"  [AI 营养估算失败] {food_name}: {type(exc).__name__}: {exc}")
+            return None, {
+                "needs_input": True,
+                "estimate_source": "none",
+                "message": (
+                    f"你说的是「{portion_text}」，本地库算不准，AI 估算也暂时失败了。"
+                    "可以换成克数（例如 450g），或用手动记一餐填写每 100g 营养。"
+                ),
+            }
+
+    if portion_text and manual_grams is None:
+        return None, {
+            "needs_input": True,
+            "estimate_source": "none",
+            "message": (
+                f"你说的是「{portion_text}」，没有 Key 时算不准。"
+                "请换成克数（例如 150g），或用手动记一餐填写每 100g 营养。"
+            ),
+        }
+
+    if manual_entry is not None and matched is None:
+        nutrition = estimate_food_from_manual_db(
+            food_name, portion_text, explicit_quantity_g
+        )
+        if nutrition:
+            return nutrition, {
+                "estimate_source": nutrition["estimate_source"],
+                "needs_input": False,
+            }
+
+    if matched is not None:
+        low, high = _estimate_range(
+            table_nutrition["kcal"],
+            table_nutrition["kcal"] * 0.8,
+            table_nutrition["kcal"] * 1.2,
+        )
+        nutrition = {
+            **table_nutrition,
+            "estimate_source": "local",
+            "estimate_confidence": "medium",
+            "estimate_low_kcal": low,
+            "estimate_high_kcal": high,
+            "estimate_note": (
+                f"按常见菜品「{matched}」的常见份量估算：约 {table_nutrition['kcal']} kcal"
+                f"（{low}–{high}）。{AI_ESTIMATE_DISCLAIMER}"
+            ),
+            "estimate_basis": f"本地菜品表：{matched}",
+            "portion_text": portion_text,
+            "portion_assumed": True,
+            "portion_grams": None,
+            "matched_food": matched,
+        }
+        return nutrition, {"estimate_source": "local", "needs_input": False}
+
+    if not api_key or not api_key.strip():
+        return None, {
+            "needs_input": True,
+            "estimate_source": "none",
+            "message": (
+                "本地食物库没有这道菜。请补充份量（例如一碗、一份、150g），"
+                "或用手动记一餐填写每 100g 营养。"
+            ),
+        }
+
+    try:
+        nutrition = estimate_food_with_ai(
+            food_name, portion_text, api_key, explicit_quantity_g
+        )
+        return nutrition, {"estimate_source": "ai", "needs_input": False}
+    except Exception as exc:  # noqa: BLE001 - 估算失败必须降级，不能写假数据
+        print(f"  [AI 营养估算失败] {food_name}: {type(exc).__name__}: {exc}")
+        return None, {
+            "needs_input": True,
+            "estimate_source": "none",
+            "message": (
+                f"「{food_name}」本地食物库没有，AI 估算也暂时失败了。"
+                "请补充份量（例如一碗、一份、150g），或用手动记一餐填写每 100g 营养。"
+            ),
+        }
 
 
 def build_micronutrient_status(
@@ -3111,11 +3585,17 @@ def build_micronutrient_status(
     return result
 
 
-def handle_record_meal(arguments: dict, user_id: str) -> dict:
+def handle_record_meal(
+    arguments: dict, user_id: str, api_key: str | None = None
+) -> dict:
     food_name = arguments.get("food_name")
     if not isinstance(food_name, str) or not food_name.strip():
         return {"status": "error", "error": "food_name 不能为空"}
     food_name = food_name.strip()
+
+    portion_text = arguments.get("portion_text")
+    if portion_text is not None:
+        portion_text = str(portion_text).strip()[:60] or None
 
     amount_yuan = None
     raw_amount = arguments.get("amount_yuan")
@@ -3131,19 +3611,31 @@ def handle_record_meal(arguments: dict, user_id: str) -> dict:
     if meal_type is not None:
         meal_type = str(meal_type).strip() or None
 
-    nutrition, matched_food = lookup_food_match(food_name)
-    is_default_estimate = matched_food is None
+    nutrition, estimate_meta = resolve_food_nutrition(
+        food_name, portion_text, api_key
+    )
+    if nutrition is None:
+        return {
+            "status": "needs_input",
+            "needs_input": True,
+            "food_name": food_name,
+            "portion_text": portion_text,
+            "message": estimate_meta.get(
+                "message", "无法可靠估算这份食物，请补充份量或手动录入。"
+            ),
+        }
+
+    matched_food = nutrition.get("matched_food")
     kcal_est = nutrition["kcal"]
     logged_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     print(
         f"  [营养估算] {food_name} -> {kcal_est} kcal，"
         f"蛋白质={nutrition['protein_g']}g，碳水={nutrition['carb_g']}g，"
-        f"脂肪={nutrition['fat_g']}g，蛋白质等级={nutrition['protein_level']}，"
-        f"钠={nutrition['sodium']}，蔬菜={nutrition['veg']}"
+        f"脂肪={nutrition['fat_g']}g，来源={nutrition.get('estimate_source')}，"
+        f"置信度={nutrition.get('estimate_confidence')}，"
+        f"区间={nutrition.get('estimate_low_kcal')}-{nutrition.get('estimate_high_kcal')}"
     )
-    if is_default_estimate:
-        print(f"  [营养估算] 未在 FOOD_TABLE 匹配到“{food_name}”，使用通用快餐默认值")
 
     try:
         with closing(connect_db()) as conn, conn:
@@ -3152,8 +3644,10 @@ def handle_record_meal(arguments: dict, user_id: str) -> dict:
                 INSERT INTO meal_logs
                     (user_id, food_name, amount_yuan, meal_type, kcal_estimate,
                      logged_at, protein_level, sodium_level, veg_level,
-                     protein_g, carb_g, fat_g)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     protein_g, carb_g, fat_g, estimate_source,
+                     estimate_confidence, estimate_low_kcal, estimate_high_kcal,
+                     estimate_note, portion_text)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -3168,6 +3662,12 @@ def handle_record_meal(arguments: dict, user_id: str) -> dict:
                     nutrition["protein_g"],
                     nutrition["carb_g"],
                     nutrition["fat_g"],
+                    nutrition.get("estimate_source", "local"),
+                    nutrition.get("estimate_confidence"),
+                    nutrition.get("estimate_low_kcal"),
+                    nutrition.get("estimate_high_kcal"),
+                    nutrition.get("estimate_note"),
+                    portion_text,
                 ),
             )
             meal_id = cursor.lastrowid
@@ -3225,9 +3725,17 @@ def handle_record_meal(arguments: dict, user_id: str) -> dict:
         "protein_level": nutrition["protein_level"],
         "sodium_level": nutrition["sodium"],
         "veg_level": nutrition["veg"],
-        "is_default_estimate": is_default_estimate,
+        "estimate_source": nutrition.get("estimate_source", "local"),
+        "estimate_confidence": nutrition.get("estimate_confidence"),
+        "estimate_low_kcal": nutrition.get("estimate_low_kcal"),
+        "estimate_high_kcal": nutrition.get("estimate_high_kcal"),
+        "estimate_note": nutrition.get("estimate_note"),
+        "estimate_basis": nutrition.get("estimate_basis"),
+        "portion_assumed": nutrition.get("portion_assumed", False),
+        "portion_grams": nutrition.get("portion_grams"),
+        "portion_text": portion_text,
+        "is_ai_estimate": nutrition.get("estimate_source") == "ai",
         "matched_food": matched_food,
-        "estimate_note": UNKNOWN_FOOD_NOTE if is_default_estimate else None,
         "logged_at": logged_at,
         "month_spent_yuan": month_spent,
     }
@@ -3236,11 +3744,17 @@ def handle_record_meal(arguments: dict, user_id: str) -> dict:
     return result
 
 
-def handle_plan_meal(arguments: dict, user_id: str) -> dict:
+def handle_plan_meal(
+    arguments: dict, user_id: str, api_key: str | None = None
+) -> dict:
     food_name = arguments.get("food_name")
     if not isinstance(food_name, str) or not food_name.strip():
         return {"status": "error", "error": "food_name 不能为空"}
     food_name = food_name.strip()
+
+    portion_text = arguments.get("portion_text")
+    if portion_text is not None:
+        portion_text = str(portion_text).strip()[:60] or None
 
     amount_yuan = None
     raw_amount = arguments.get("amount_yuan")
@@ -3271,8 +3785,20 @@ def handle_plan_meal(arguments: dict, user_id: str) -> dict:
                 "error": "planned_date 格式必须是 YYYY-MM-DD",
             }
 
-    nutrition, matched_food = lookup_food_match(food_name)
-    is_default_estimate = matched_food is None
+    nutrition, estimate_meta = resolve_food_nutrition(
+        food_name, portion_text, api_key
+    )
+    if nutrition is None:
+        return {
+            "status": "needs_input",
+            "needs_input": True,
+            "food_name": food_name,
+            "portion_text": portion_text,
+            "message": estimate_meta.get(
+                "message", "无法可靠估算这份食物，请补充份量或手动录入。"
+            ),
+        }
+    matched_food = nutrition.get("matched_food")
     kcal_est = nutrition["kcal"]
     created_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -3314,9 +3840,15 @@ def handle_plan_meal(arguments: dict, user_id: str) -> dict:
         "amount_yuan": amount_yuan,
         "meal_type": meal_type,
         "kcal_est": kcal_est,
-        "is_default_estimate": is_default_estimate,
+        "estimate_source": nutrition.get("estimate_source", "local"),
+        "estimate_confidence": nutrition.get("estimate_confidence"),
+        "estimate_low_kcal": nutrition.get("estimate_low_kcal"),
+        "estimate_high_kcal": nutrition.get("estimate_high_kcal"),
+        "estimate_note": nutrition.get("estimate_note"),
+        "portion_assumed": nutrition.get("portion_assumed", False),
+        "portion_text": portion_text,
+        "is_ai_estimate": nutrition.get("estimate_source") == "ai",
         "matched_food": matched_food,
-        "estimate_note": UNKNOWN_FOOD_NOTE if is_default_estimate else None,
         "planned_date": planned_date,
         "plan_status": "pending",
         "created_at": created_at,
@@ -4452,11 +4984,17 @@ def _swap_suggestion(food_name: str, nutrition: dict) -> str:
     return "食堂一荤两素，或加一份蔬菜和蛋白质"
 
 
-def handle_check_opportunity_cost(arguments: dict, user_id: str) -> dict:
+def handle_check_opportunity_cost(
+    arguments: dict, user_id: str, api_key: str | None = None
+) -> dict:
     food_name = arguments.get("food_name")
     if not isinstance(food_name, str) or not food_name.strip():
         return {"status": "error", "error": "food_name 不能为空"}
     food_name = food_name.strip()
+
+    portion_text = arguments.get("portion_text")
+    if portion_text is not None:
+        portion_text = str(portion_text).strip()[:60] or None
 
     amount_yuan = None
     raw_amount = arguments.get("amount_yuan")
@@ -4469,8 +5007,19 @@ def handle_check_opportunity_cost(arguments: dict, user_id: str) -> dict:
             return {"status": "error", "error": "amount_yuan 不能为负数"}
         amount_yuan = round(amount_yuan, 2)
 
-    nutrition, matched_food = lookup_food_match(food_name)
-    is_default_estimate = matched_food is None
+    nutrition, estimate_meta = resolve_food_nutrition(
+        food_name, portion_text, api_key
+    )
+    if nutrition is None:
+        return {
+            "status": "needs_input",
+            "needs_input": True,
+            "food_name": food_name,
+            "message": estimate_meta.get(
+                "message", "无法可靠估算这份食物，请补充份量或手动录入。"
+            ),
+        }
+    matched_food = nutrition.get("matched_food")
     kcal = float(nutrition["kcal"])
     protein_g = float(nutrition["protein_g"])
     fat_g = float(nutrition["fat_g"])
@@ -4563,7 +5112,11 @@ def handle_check_opportunity_cost(arguments: dict, user_id: str) -> dict:
         "status": "ok",
         "food_name": food_name,
         "matched_food": matched_food,
-        "is_default_estimate": is_default_estimate,
+        "estimate_source": nutrition.get("estimate_source", "local"),
+        "estimate_confidence": nutrition.get("estimate_confidence"),
+        "estimate_low_kcal": nutrition.get("estimate_low_kcal"),
+        "estimate_high_kcal": nutrition.get("estimate_high_kcal"),
+        "is_ai_estimate": nutrition.get("estimate_source") == "ai",
         "amount_yuan": amount_yuan,
         "kcal": kcal,
         "protein_g": protein_g,
@@ -4587,8 +5140,8 @@ def handle_check_opportunity_cost(arguments: dict, user_id: str) -> dict:
         "message": message,
         "note": "热量消耗按 7.5 kcal/分钟估算；零食配额按每日可用余额的 30% 估算，仅作具象提醒。",
     }
-    if is_default_estimate:
-        result["estimate_note"] = UNKNOWN_FOOD_NOTE
+    if nutrition.get("estimate_note"):
+        result["estimate_note"] = nutrition["estimate_note"]
     print(
         f"  [机会成本] {food_name}：{kcal} kcal，"
         f"多约 {excess_kcal} kcal，慢跑 {run_minutes} 分钟；"
@@ -5125,8 +5678,17 @@ def handle_coping_strategy(arguments: dict) -> dict:
     }
 
 
-def execute_tool(name: str, raw_arguments: str, user_id: str) -> str:
-    """解析参数、分发到对应工具，并返回 JSON 字符串。"""
+def execute_tool(
+    name: str,
+    raw_arguments: str,
+    user_id: str,
+    api_key: str | None = None,
+) -> str:
+    """解析参数、分发到对应工具，并返回 JSON 字符串。
+
+    ``api_key`` 只在本次工具调用内用于未收录食物的 AI 估算，
+    不写日志、不落库、不缓存。
+    """
     print(f"[工具执行] {name}")
 
     try:
@@ -5147,7 +5709,7 @@ def execute_tool(name: str, raw_arguments: str, user_id: str) -> str:
         print("  (无参数)")
 
     if name == "record_meal":
-        result = handle_record_meal(arguments, user_id)
+        result = handle_record_meal(arguments, user_id, api_key)
     elif name == "record_expense":
         result = handle_record_expense(arguments)
     elif name == "set_budget":
@@ -5161,11 +5723,11 @@ def execute_tool(name: str, raw_arguments: str, user_id: str) -> str:
     elif name == "get_micronutrient_status":
         result = handle_micronutrient_status(user_id)
     elif name == "check_opportunity_cost":
-        result = handle_check_opportunity_cost(arguments, user_id)
+        result = handle_check_opportunity_cost(arguments, user_id, api_key)
     elif name == "get_research_tip":
         result = handle_research_tip(arguments)
     elif name == "plan_meal":
-        result = handle_plan_meal(arguments, user_id)
+        result = handle_plan_meal(arguments, user_id, api_key)
     elif name == "log_diary":
         result = handle_log_diary(arguments, user_id)
     elif name == "get_today_summary":
@@ -5305,6 +5867,7 @@ def _run_agent_loop(
     client: OpenAI,
     messages: list,
     user_id: str,
+    api_key: str | None = None,
     require_record_progress: bool = False,
 ) -> str:
     nudged = False
@@ -5379,6 +5942,7 @@ def _run_agent_loop(
                 tool_call.function.name,
                 tool_call.function.arguments or "{}",
                 user_id,
+                api_key,
             )
             messages.append(
                 {
@@ -5422,6 +5986,7 @@ def chat_with_agent(
             client,
             messages,
             user_id,
+            api_key,
             require_record_progress=_looks_like_food_record(user_message),
         )
 
@@ -5502,6 +6067,14 @@ class SceneRequest(BaseModel):
     message: str = ""
 
 
+class FoodEstimateRequest(BaseModel):
+    user_id: str = "default"
+    food_name: str
+    portion_text: str | None = None
+    quantity_g: float | None = None
+    api_key: SecretStr
+
+
 class ManualMealRequest(BaseModel):
     user_id: str = "default"
     food_name: str
@@ -5511,6 +6084,11 @@ class ManualMealRequest(BaseModel):
     per_100g: dict | None = None
     source: str | None = None
     photo_id: int | None = None
+    estimate_confidence: str | None = None
+    estimate_low_kcal: int | None = None
+    estimate_high_kcal: int | None = None
+    estimate_note: str | None = None
+    portion_text: str | None = None
 
 
 class DormProfileRequest(BaseModel):
@@ -6157,6 +6735,12 @@ def _meal_row(row: sqlite3.Row, user_id: str) -> dict:
         "fat_g": round(float(row["fat_g"] or 0), 1),
         "logged_at": row["logged_at"],
         "photo_url": photo_url_for(row["photo_id"], user_id),
+        "estimate_source": row["estimate_source"] or "local",
+        "estimate_confidence": row["estimate_confidence"],
+        "estimate_low_kcal": row["estimate_low_kcal"],
+        "estimate_high_kcal": row["estimate_high_kcal"],
+        "estimate_note": row["estimate_note"],
+        "portion_text": row["portion_text"],
     }
 
 
@@ -6174,7 +6758,10 @@ def list_meals(user_id: str = "default", day: str = "") -> dict:
             rows = conn.execute(
                 """
                 SELECT id, food_name, amount_yuan, meal_type, kcal_estimate,
-                       protein_g, carb_g, fat_g, logged_at, photo_id
+                       protein_g, carb_g, fat_g, logged_at, photo_id,
+                       estimate_source, estimate_confidence,
+                       estimate_low_kcal, estimate_high_kcal, estimate_note,
+                       portion_text
                 FROM meal_logs
                 WHERE user_id = ? AND substr(logged_at, 1, 10) = ?
                 ORDER BY logged_at, id
@@ -7671,6 +8258,77 @@ def food_lookup(
     return result
 
 
+@app.post("/api/estimate-food")
+def estimate_food(request: FoodEstimateRequest) -> dict:
+    """用用户自己的 DeepSeek Key 估算未收录食物。
+
+    只返回估算和置信区间，不写数据库；前端必须展示“AI 估算”并允许修改。
+    """
+    user_id = (request.user_id or "default").strip() or "default"
+    food_name = (request.food_name or "").strip()
+    if not food_name:
+        raise HTTPException(status_code=400, detail="食物名称不能为空")
+    if len(food_name) > 60:
+        raise HTTPException(status_code=400, detail="食物名称最多 60 个字")
+    portion_text = (request.portion_text or "").strip()[:60] or None
+    quantity = request.quantity_g
+    if quantity is not None:
+        try:
+            quantity = float(quantity)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="份量必须是数字")
+        if not 1 <= quantity <= 3000:
+            raise HTTPException(status_code=400, detail="份量需在 1-3000 克之间")
+
+    api_key = request.api_key.get_secret_value().strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail="请先在右上角钥匙按钮填入你自己的 DeepSeek API Key。",
+        )
+
+    try:
+        nutrition = estimate_food_with_ai(
+            food_name, portion_text, api_key, quantity
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"AI 估算失败：{exc}") from exc
+    except Exception as exc:
+        print(f"[API错误] AI 营养估算失败: {type(exc).__name__}: {exc}")
+        raise deepseek_error_to_http(exc) from exc
+
+    grams = float(nutrition.get("grams") or quantity or 100)
+    factor = 100.0 / max(grams, 1.0)
+    per_100g = {
+        "kcal": round(nutrition["kcal"] * factor, 1),
+        "protein_g": round(nutrition["protein_g"] * factor, 1),
+        "carb_g": round(nutrition["carb_g"] * factor, 1),
+        "fat_g": round(nutrition["fat_g"] * factor, 1),
+    }
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "food_name": food_name,
+        "quantity_g": round(grams, 1),
+        "portion_text": portion_text,
+        "per_100g": per_100g,
+        "total": {
+            "kcal": nutrition["kcal"],
+            "protein_g": nutrition["protein_g"],
+            "carb_g": nutrition["carb_g"],
+            "fat_g": nutrition["fat_g"],
+        },
+        "confidence": nutrition.get("estimate_confidence", "medium"),
+        "low_kcal": nutrition.get("estimate_low_kcal"),
+        "high_kcal": nutrition.get("estimate_high_kcal"),
+        "portion_assumed": nutrition.get("portion_assumed", False),
+        "serving_description": nutrition.get("serving_description"),
+        "note": nutrition.get("estimate_note"),
+        "basis": nutrition.get("estimate_basis"),
+        "source": "ai",
+    }
+
+
 def _parse_per_100g(raw: dict) -> tuple[dict | None, str | None]:
     if not isinstance(raw, dict):
         return None, "per_100g 必须是对象"
@@ -7723,12 +8381,18 @@ def manual_meal(request: ManualMealRequest) -> dict:
     per_100g = None
     entry = match_manual_food(food_name)
     source = (request.source or "").strip() or "manual"
+    allowed_sources = {
+        "manual", "custom", "ai", "vision", "local", "openfoodfacts"
+    }
+    if source not in allowed_sources:
+        source = "manual"
 
     if request.per_100g is not None:
         per_100g, error = _parse_per_100g(request.per_100g)
         if error:
             raise HTTPException(status_code=400, detail=error)
-        source = "custom"
+        if source == "manual":
+            source = "custom"
     else:
         lookup = build_food_lookup(food_name, quantity)
         if lookup.get("status") != "ok" or not lookup.get("found"):
@@ -7762,6 +8426,28 @@ def manual_meal(request: ManualMealRequest) -> dict:
     )
     protein_level, sodium_level, veg_level = _derive_meal_levels(total, entry)
     logged_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    estimate_confidence = (request.estimate_confidence or "").strip() or (
+        "high" if request.per_100g is not None and source != "ai" else "medium"
+    )
+    if estimate_confidence not in {"low", "medium", "high"}:
+        estimate_confidence = "medium"
+    default_low, default_high = _estimate_range(
+        total["kcal"], total["kcal"] * 0.85, total["kcal"] * 1.15
+    )
+    estimate_low = (
+        int(request.estimate_low_kcal)
+        if request.estimate_low_kcal is not None
+        else default_low
+    )
+    estimate_high = (
+        int(request.estimate_high_kcal)
+        if request.estimate_high_kcal is not None
+        else default_high
+    )
+    estimate_note = (request.estimate_note or "").strip()[:300] or (
+        "按你填写的营养数据换算，不是秤量值。" if source == "custom"
+        else "按常见食物库和份量估算，不是秤量值。"
+    )
 
     try:
         with closing(connect_db()) as conn, conn:
@@ -7774,8 +8460,10 @@ def manual_meal(request: ManualMealRequest) -> dict:
                 INSERT INTO meal_logs
                     (user_id, food_name, amount_yuan, meal_type, kcal_estimate,
                      logged_at, protein_level, sodium_level, veg_level,
-                     protein_g, carb_g, fat_g, photo_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     protein_g, carb_g, fat_g, photo_id, estimate_source,
+                     estimate_confidence, estimate_low_kcal, estimate_high_kcal,
+                     estimate_note, portion_text)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -7791,6 +8479,12 @@ def manual_meal(request: ManualMealRequest) -> dict:
                     total["carb_g"],
                     total["fat_g"],
                     request.photo_id,
+                    source,
+                    estimate_confidence,
+                    estimate_low,
+                    estimate_high,
+                    estimate_note,
+                    (request.portion_text or "").strip()[:60] or None,
                 ),
             )
             meal_id = cursor.lastrowid
@@ -7817,6 +8511,11 @@ def manual_meal(request: ManualMealRequest) -> dict:
         "per_100g": per_100g,
         "total": total,
         "source": source,
+        "estimate_confidence": estimate_confidence,
+        "estimate_low_kcal": estimate_low,
+        "estimate_high_kcal": estimate_high,
+        "estimate_note": estimate_note,
+        "portion_text": (request.portion_text or "").strip()[:60] or None,
         "pros": feedback["pros"],
         "cons": feedback["cons"],
         "photo_id": request.photo_id,

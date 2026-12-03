@@ -2595,6 +2595,23 @@
       margin: 4px 0 12px;
     }
 
+    .manual-ai-estimate {
+      width: 100%;
+      margin: 0 0 10px;
+      border-color: rgba(var(--accent), 0.34);
+      color: var(--accent-strong);
+    }
+
+    .manual-ai-note {
+      margin: -2px 0 12px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(var(--accent), 0.08);
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+
     .manual-result {
       margin-bottom: 12px;
       padding: 12px 13px;
@@ -6433,7 +6450,7 @@
           id="input"
           rows="1"
           maxlength="500"
-          placeholder="吃了什么？或想去哪里…"
+          placeholder="吃了什么？可以说份量，如一碗、150g…"
           autocomplete="off"
           required
         ></textarea>
@@ -7691,7 +7708,7 @@
       <button class="modal-close" id="manual-close" type="button" aria-label="关闭">×</button>
       <p class="eyebrow">MANUAL MEAL · FOOD DATABASE</p>
       <h2 id="manual-title">手动记一餐</h2>
-      <p class="api-sub">输入食物和克数，优先查常见菜品、肉饭、零食甜品；包装零食也可以直接输入 8-14 位条形码，查不到时还能自己填每 100g 营养。</p>
+      <p class="api-sub">输入食物和克数，优先查常见菜品、肉饭、零食甜品；包装零食也可以直接输入 8-14 位条形码。查不到时可用自己的 DeepSeek Key 估算，结果会标注置信区间，不会冒充精确值。</p>
 
       <div class="form-row">
         <label for="manual-food">吃了什么</label>
@@ -7796,6 +7813,8 @@
         </details>
 
         <button class="ghost-button manual-lookup" id="manual-lookup" type="button">查询营养</button>
+        <button class="ghost-button manual-ai-estimate" id="manual-ai-estimate" type="button" hidden>查不到？用 DeepSeek 估算这份</button>
+        <p class="manual-ai-note" id="manual-ai-note" hidden></p>
         <button class="manual-custom-toggle" id="manual-custom-toggle" type="button">查不到？手动填写每 100g 营养</button>
       </div>
 
@@ -8308,6 +8327,8 @@
       const manualCancel = $("manual-cancel");
       const manualSave = $("manual-save");
       const manualLookupButton = $("manual-lookup");
+      const manualAiEstimate = $("manual-ai-estimate");
+      const manualAiNote = $("manual-ai-note");
       const manualFoodInput = $("manual-food");
       const manualFoodList = $("manual-food-list");
       const manualCategories = $("manual-categories");
@@ -10373,6 +10394,9 @@
         manualCons.textContent = "";
         manualNote.textContent = "";
         manualPer100.textContent = "";
+        manualAiEstimate.hidden = true;
+        manualAiNote.hidden = true;
+        manualAiNote.textContent = "";
         showManualError("");
         updateManualSaveState();
         manualModal.hidden = false;
@@ -10389,6 +10413,9 @@
         manualModal.hidden = true;
         showManualError("");
         manualLookup = null;
+        manualAiEstimate.hidden = true;
+        manualAiNote.hidden = true;
+        manualAiNote.textContent = "";
         manualSave.textContent = "记下来";
         window.__doulvCookVisual?.stop();
         clearManualPhoto();
@@ -10409,6 +10436,8 @@
         }
 
         showManualError("");
+        manualAiNote.hidden = true;
+        manualAiNote.textContent = "";
         manualLookupButton.disabled = true;
         manualLookupButton.textContent = "查询中…";
         try {
@@ -10447,6 +10476,8 @@
               note: data.note || "",
             };
             manualCustom.hidden = true;
+            manualAiEstimate.hidden = true;
+            manualAiNote.hidden = true;
             renderManualPreview(manualLookup.per_100g, manualLookup);
             manualResult.scrollIntoView({ behavior: "smooth", block: "nearest" });
           } else {
@@ -10455,7 +10486,13 @@
             manualCustom.hidden = false;
             manualCustomToggle.hidden = true;
             manualCustomTitle.textContent = `没查到「${name}」？填每 100g 数值：`;
-            showManualError("没查到，可以直接填写每 100g 的营养。");
+            manualAiEstimate.hidden = !getApiKey();
+            manualAiEstimate.textContent = "查不到？用 DeepSeek 估算这份";
+            showManualError(
+              getApiKey()
+                ? "本地库没查到，可以让 DeepSeek 按食物名和克数估算。"
+                : "没查到，可以直接填写每 100g 的营养。"
+            );
             updateManualSaveState();
           }
         } catch (error) {
@@ -10463,6 +10500,7 @@
           manualResult.hidden = true;
           manualCustom.hidden = false;
           manualCustomToggle.hidden = true;
+          manualAiEstimate.hidden = !getApiKey();
           manualCustomTitle.textContent = "查询失败，可以直接填每 100g 数值：";
           showManualError(
             error.message || "查询失败，可以直接填写每 100g 数值。"
@@ -10471,6 +10509,86 @@
         } finally {
           manualLookupButton.disabled = false;
           manualLookupButton.textContent = "查询营养";
+        }
+      }
+
+      async function estimateManualFoodWithAi() {
+        const name = manualFoodInput.value.trim();
+        const grams = manualQuantity();
+        if (!name) {
+          showManualError("先写一下吃了什么。");
+          manualFoodInput.focus();
+          return;
+        }
+        if (!grams) {
+          showManualError("份量需在 1-3000 克之间。");
+          manualGrams.focus();
+          return;
+        }
+        const apiKey = getApiKey();
+        if (!apiKey) {
+          openApiModal("用 AI 估算要先填自己的 DeepSeek Key。");
+          return;
+        }
+
+        manualAiEstimate.disabled = true;
+        manualAiEstimate.textContent = "DeepSeek 估算中…";
+        showManualError("");
+        manualAiNote.hidden = true;
+        try {
+          const response = await fetch("/api/estimate-food", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+              user_id: currentUserId,
+              food_name: name,
+              portion_text: `${grams}g`,
+              quantity_g: grams,
+              api_key: apiKey,
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            const detail =
+              typeof data.detail === "string" ? data.detail : "AI 估算失败";
+            if (response.status === 401 || response.status === 402) {
+              openApiModal(detail);
+            }
+            throw new Error(detail);
+          }
+          const confidenceLabel =
+            data.confidence === "high"
+              ? "高"
+              : data.confidence === "low"
+                ? "低"
+                : "中";
+          manualLookup = {
+            per_100g: data.per_100g,
+            source: "ai",
+            sourceLabel: `AI 估算 · 置信度${confidenceLabel}`,
+            pros: [],
+            cons: [],
+            note: data.note || "",
+            estimate_confidence: data.confidence || "medium",
+            estimate_low_kcal: data.low_kcal,
+            estimate_high_kcal: data.high_kcal,
+            estimate_grams: grams,
+            estimate_note: data.note || "",
+            portion_text: `${grams}g`,
+          };
+          manualCustom.hidden = true;
+          manualCustomToggle.hidden = true;
+          manualAiEstimate.hidden = true;
+          manualAiNote.textContent = data.note || "";
+          manualAiNote.hidden = !data.note;
+          renderManualPreview(data.per_100g, manualLookup);
+          manualResult.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch (error) {
+          showManualError(error.message || "AI 估算失败，稍后再试。");
+          manualAiEstimate.hidden = false;
+        } finally {
+          manualAiEstimate.disabled = false;
+          manualAiEstimate.textContent = "查不到？用 DeepSeek 估算这份";
         }
       }
 
@@ -10531,6 +10649,29 @@
               per_100g: per100g,
               source,
               photo_id: photoId,
+              estimate_confidence: manualLookup
+                ? manualLookup.estimate_confidence
+                : undefined,
+              estimate_low_kcal:
+                manualLookup && manualLookup.estimate_low_kcal != null
+                  ? Math.round(
+                      manualLookup.estimate_low_kcal *
+                        (manualLookup.estimate_grams
+                          ? grams / manualLookup.estimate_grams
+                          : 1)
+                    )
+                  : undefined,
+              estimate_high_kcal:
+                manualLookup && manualLookup.estimate_high_kcal != null
+                  ? Math.round(
+                      manualLookup.estimate_high_kcal *
+                        (manualLookup.estimate_grams
+                          ? grams / manualLookup.estimate_grams
+                          : 1)
+                    )
+                  : undefined,
+              estimate_note: manualLookup ? manualLookup.estimate_note : undefined,
+              portion_text: manualLookup ? manualLookup.portion_text : undefined,
             }),
           });
           const data = await response.json().catch(() => ({}));
@@ -10546,10 +10687,16 @@
             `已记录 ${data.food_name} ${data.quantity_g}g，约 ${total.kcal} kcal。`,
             4200
           );
+          const estimatePrefix =
+            source === "ai" ? "已按 AI 估算记录（不是秤量值）：" : "已手动记录：";
           let message =
-            `已手动记录：${data.food_name} ${data.quantity_g}g，` +
+            `${estimatePrefix}${data.food_name} ${data.quantity_g}g，` +
             `约 ${total.kcal} kcal，蛋白 ${total.protein_g}g、` +
             `碳水 ${total.carb_g}g、脂肪 ${total.fat_g}g。`;
+          if (data.estimate_low_kcal && data.estimate_high_kcal) {
+            message +=
+              ` 估算区间 ${data.estimate_low_kcal}–${data.estimate_high_kcal} kcal。`;
+          }
           if (data.pros && data.pros.length) {
             message += ` 优点：${data.pros[0]}`;
           }
@@ -11076,6 +11223,10 @@
               per_100g: totals,
               source: "vision",
               photo_id: uploaded.photo_id,
+              estimate_confidence: "medium",
+              estimate_note:
+                "照片识别估算，受拍摄角度、遮挡和份量判断影响，不是秤量值。",
+              portion_text: "照片估算",
             }),
           });
           const data = await response.json().catch(() => ({}));
@@ -13230,9 +13381,25 @@
             item.amount_yuan === null || item.amount_yuan === undefined
               ? "未记金额"
               : `¥${Number(item.amount_yuan).toFixed(1)}`;
+          const sourceLabels = {
+            ai: "AI 估算",
+            local_db: "食物库估算",
+            local: "常见份量估算",
+            vision: "照片识别",
+            custom: "自定义营养",
+            openfoodfacts: "包装标签",
+          };
+          const confidenceLabels = { low: "低", medium: "中", high: "高" };
+          let estimate = sourceLabels[item.estimate_source] || "";
+          if (estimate && item.estimate_confidence) {
+            estimate += ` · 置信度${confidenceLabels[item.estimate_confidence] || "中"}`;
+          }
+          if (item.estimate_source === "ai" && item.estimate_low_kcal) {
+            estimate += ` · ${item.estimate_low_kcal}–${item.estimate_high_kcal}`;
+          }
           return `${item.meal_type || "加餐"} · ${item.kcal} kcal · ${money} · ${String(
             item.logged_at || ""
-          ).slice(11, 16)}`;
+          ).slice(11, 16)}${estimate ? ` · ${estimate}` : ""}`;
         }
         if (type === "plan") {
           const money =
@@ -15598,6 +15765,7 @@
       manualClose.addEventListener("click", closeManualModal);
       manualCancel.addEventListener("click", closeManualModal);
       manualLookupButton.addEventListener("click", lookupManualFood);
+      manualAiEstimate.addEventListener("click", estimateManualFoodWithAi);
       manualCookChips.forEach((button) => {
         button.addEventListener("click", () => {
           if (!manualCook || manualCook.disabled) return;
@@ -15652,6 +15820,9 @@
         manualResult.hidden = true;
         manualCustom.hidden = true;
         manualCustomToggle.hidden = false;
+        manualAiEstimate.hidden = true;
+        manualAiNote.hidden = true;
+        manualAiNote.textContent = "";
         updateManualSaveState();
       });
       manualFoodInput.addEventListener("keydown", (event) => {
