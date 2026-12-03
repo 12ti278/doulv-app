@@ -3384,7 +3384,13 @@ def estimate_food_with_ai(
         f"这是 AI 估算，不是秤量值；知道实际克数可以在记录里改。"
     )
     if assumed:
-        note += " 这次没给份量，我按常见一人份估算；说“一碗/150g”可以更准。"
+        if portion_text:
+            note += (
+                f" 你说的「{portion_text}」没有标准克数，我按常见一人份换算；"
+                "补充具体克数会更准。"
+            )
+        else:
+            note += " 这次没给份量，我按常见一人份估算；说“一碗/150g”可以更准。"
 
     return {
         **total,
