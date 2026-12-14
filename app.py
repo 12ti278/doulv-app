@@ -12,9 +12,12 @@
 
 import base64
 import calendar
+import io
 import json
 import math
 import os
+import time
+import wave
 import re
 import socket
 import sqlite3
@@ -64,6 +67,13 @@ DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 DB_URI = None
 STATIC_DIR = BASE_DIR / "static"
 STATIC_DIR.mkdir(exist_ok=True)
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))
+VOSK_MODEL_DIR = Path(
+    os.environ.get(
+        "DOULV_VOSK_MODEL",
+        str(BUNDLE_DIR / "models" / "vosk-model-small-cn-0.22"),
+    )
+).expanduser().resolve()
 UPLOAD_DIR = Path(
     os.environ.get("DOULV_UPLOAD_DIR", str(DATA_DIR / "uploads"))
 ).expanduser().resolve()
@@ -5752,6 +5762,117 @@ def execute_tool(
 
 
 # ---------------------------------------------------------------------------
+# 本地语音转写（Vosk，离线）
+# ---------------------------------------------------------------------------
+
+_vosk_model = None
+_vosk_lock = threading.Lock()
+_VOSK_GRAMMAR_PHRASES = [
+    "中午 吃 了 食堂 一 荤 两 素 十八 元",
+    "中午 吃 了 食堂 一 荤 两 素 十五 元",
+    "晚上 吃 了 食堂 一 荤 两 素 十五 元",
+    "中午 吃 了 黄焖鸡 十八 元",
+    "晚上 吃 了 黄焖鸡 二十 元",
+    "我 中午 吃 了 黄焖鸡 十八 元",
+    "我 晚上 吃 了 炸鸡 三十 元",
+    "中午 吃 了 牛肉面 十五 元",
+    "早餐 吃 了 鸡蛋 灌饼 八 元",
+    "加餐 吃 了 无糖 酸奶 八 元",
+    "今天 跑 了 三十分钟",
+    "今天 走 了 八千 步",
+    "[unk]",
+]
+
+
+def get_vosk_model():
+    """懒加载 Vosk 中文小模型；第一次约 1–2 秒。"""
+    global _vosk_model
+    if _vosk_model is not None:
+        return _vosk_model
+    with _vosk_lock:
+        if _vosk_model is not None:
+            return _vosk_model
+        try:
+            from vosk import Model, SetLogLevel
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError("本地语音组件未安装（vosk）") from exc
+        if not VOSK_MODEL_DIR.exists():
+            zip_path = BUNDLE_DIR / "models" / "vosk-model-small-cn-0.22.zip"
+            if zip_path.exists():
+                import zipfile
+
+                with zipfile.ZipFile(zip_path) as zf:
+                    zf.extractall(zip_path.parent)
+            if not VOSK_MODEL_DIR.exists():
+                raise RuntimeError(
+                    "本地语音模型未找到，请确认 models/vosk-model-small-cn-0.22 存在"
+                )
+        SetLogLevel(-1)
+        _vosk_model = Model(str(VOSK_MODEL_DIR))
+        return _vosk_model
+
+
+def _resample_pcm16(pcm: bytes, source_rate: int, target_rate: int = 16000) -> bytes:
+    import numpy as np
+
+    samples = np.frombuffer(pcm, dtype=np.int16).astype(np.float32)
+    if source_rate == target_rate:
+        return samples.astype(np.int16).tobytes()
+    target_len = max(1, int(round(len(samples) * target_rate / source_rate)))
+    indices = np.linspace(0, len(samples) - 1, target_len)
+    resampled = np.interp(indices, np.arange(len(samples)), samples)
+    return resampled.astype(np.int16).tobytes()
+
+
+def transcribe_wav_bytes(audio_bytes: bytes) -> dict:
+    """把 16k/其他采样率的单声道 16-bit WAV 转成中文文本。"""
+    if len(audio_bytes) > 8 * 1024 * 1024:
+        raise ValueError("录音太长，请控制在 15 秒以内")
+    try:
+        with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+            channels = wf.getnchannels()
+            width = wf.getsampwidth()
+            rate = wf.getframerate()
+            frames = wf.readframes(wf.getnframes())
+    except wave.Error as exc:
+        raise ValueError("录音格式需为 WAV") from exc
+    if width != 2:
+        raise ValueError("录音需为 16-bit PCM WAV")
+    if not frames:
+        raise ValueError("录音为空")
+
+    import numpy as np
+
+    samples = np.frombuffer(frames, dtype=np.int16)
+    if channels > 1:
+        samples = samples.reshape(-1, channels).mean(axis=1).astype(np.int16)
+    pcm = _resample_pcm16(samples.tobytes(), rate, 16000)
+    duration = len(pcm) / 2 / 16000
+    if duration < 0.25:
+        raise ValueError("录音太短，请说完后再点结束")
+    if duration > 20:
+        raise ValueError("录音超过 20 秒，请控制在 15 秒内")
+
+    from vosk import KaldiRecognizer
+
+    model = get_vosk_model()
+    grammar = json.dumps(_VOSK_GRAMMAR_PHRASES, ensure_ascii=False)
+    rec = KaldiRecognizer(model, 16000, grammar)
+    rec.AcceptWaveform(pcm)
+    result = json.loads(rec.FinalResult())
+    text = str(result.get("text") or "").strip()
+    if not text or "[unk]" in text:
+        # 领域短语没覆盖到的时候，退回自由识别，至少给用户一个可改的文本。
+        free_rec = KaldiRecognizer(model, 16000)
+        free_rec.AcceptWaveform(pcm)
+        free_result = json.loads(free_rec.FinalResult())
+        free_text = str(free_result.get("text") or "").strip()
+        if free_text and (not text or "[unk]" in text):
+            text = free_text
+    return {"text": text.replace(" ", ""), "raw_text": text, "duration_sec": round(duration, 2)}
+
+
+# ---------------------------------------------------------------------------
 # Agent 核心
 # ---------------------------------------------------------------------------
 
@@ -6063,6 +6184,11 @@ class ChatRequest(BaseModel):
     user_id: str = "default"
     # SecretStr 会在对象 repr/日志中隐藏密钥；请求结束后不持久化。
     api_key: SecretStr | None = None
+
+
+class TranscribeRequest(BaseModel):
+    user_id: str = "default"
+    audio: str
 
 
 class ChatResponse(BaseModel):
@@ -8719,6 +8845,38 @@ def save_scene_schedule(request: SceneScheduleRequest) -> dict:
         "start_min": start_min,
         "end_min": end_min,
         "enabled": bool(request.enabled),
+    }
+
+
+@app.post("/api/transcribe")
+def transcribe(request: TranscribeRequest) -> dict:
+    """本地 Vosk 语音转写：接收浏览器录制的 WAV data URL。"""
+    user_id = (request.user_id or "default").strip() or "default"
+    data_url = (request.audio or "").strip()
+    match = re.match(r"^data:audio/(?:wav|x-wav);base64,([A-Za-z0-9+/=\s]+)$", data_url)
+    if not match:
+        raise HTTPException(status_code=400, detail="录音需为 WAV data URL")
+    try:
+        raw = base64.b64decode(re.sub(r"\s+", "", match.group(1)), validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="录音数据无法解析")
+    started = time.time()
+    try:
+        result = transcribe_wav_bytes(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        print(f"[语音] 转写失败: {type(exc).__name__}: {exc}")
+        raise HTTPException(status_code=500, detail="本地语音识别失败，请改用文字输入") from exc
+    return {
+        "status": "ok" if result["text"] else "no_speech",
+        "user_id": user_id,
+        "text": result["text"],
+        "duration_sec": result["duration_sec"],
+        "elapsed_ms": int((time.time() - started) * 1000),
+        "engine": "vosk-local",
     }
 
 

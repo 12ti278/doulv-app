@@ -7209,7 +7209,7 @@
         <div class="feature-status-item"><div><strong>餐食 / 手记 / 计划 / 体重 编辑删除</strong><span>本地 SQLite 持久化</span></div><span class="feature-badge on">已接入</span></div>
         <div class="feature-status-item"><div><strong>AI 搭子 / 工具调用 / AI 食谱</strong><span>DeepSeek，额度耗尽会提示充值</span></div><span class="feature-badge on">已接入</span></div>
         <div class="feature-status-item"><div><strong>宿舍餐 / 地区价格 / 社群</strong><span>本地数据与搜索</span></div><span class="feature-badge on">已接入</span></div>
-        <div class="feature-status-item"><div><strong>语音输入</strong><span>依赖浏览器 Web Speech，桌面环境可能不支持</span></div><span class="feature-badge" id="feature-voice-badge">检测中</span></div>
+        <div class="feature-status-item"><div><strong>语音输入</strong><span>浏览器语音不可用时自动切换本地 Vosk 离线转写</span></div><span class="feature-badge" id="feature-voice-badge">检测中</span></div>
         <div class="feature-status-item"><div><strong>拍照识图</strong><span>需要配置视觉 API；不配置会转手动记录</span></div><span class="feature-badge wait">需配置</span></div>
         <div class="feature-status-item"><div><strong>数据导出</strong><span>JSON 备份，含个人记录与照片索引</span></div><span class="feature-badge on">已接入</span></div>
         <div class="feature-status-item"><div><strong>本机账号切换</strong><span>按昵称隔离本地数据，不带云端登录</span></div><span class="feature-badge on">已接入</span></div>
@@ -8443,6 +8443,7 @@
       let recognition = null;
       let isListening = false;
       let autoSendOnEnd = false;
+      let localRecording = null;
       let launchShortcutApplied = false;
       let launchShortcut = null;
       let offlineWarmAt = 0;
@@ -16154,6 +16155,9 @@
         if (isListening) {
           stopRecognition(false);
         }
+        if (localRecording) {
+          stopLocalRecording(false);
+        }
 
         const scene = detectScene(text);
         if (scene) {
@@ -16359,7 +16363,10 @@
       function openFeatureStatus() {
         if (!featureStatusModal) return;
         if (featureVoiceBadge) {
-          const supported = Boolean(getSpeechRecognition());
+          const supported = Boolean(
+            getSpeechRecognition() ||
+              (navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
+          );
           featureVoiceBadge.textContent = supported ? "已接入" : "当前环境未接入";
           featureVoiceBadge.className =
             "feature-badge " + (supported ? "on" : "off");
@@ -16390,17 +16397,18 @@
             return;
           }
           if (button.dataset.action === "voice") {
-            if (!getSpeechRecognition()) {
-              showToast(
-                "当前环境未接入语音识别，请用文字或手动记一餐。",
-                3800
-              );
+            if (localRecording) {
+              stopLocalRecording(true);
               return;
             }
             if (isListening) {
               stopRecognition(true);
-            } else {
+              return;
+            }
+            if (getSpeechRecognition()) {
               startRecognition();
+            } else {
+              startLocalRecording();
             }
             return;
           }
@@ -16430,6 +16438,154 @@
         inputEl.placeholder = listening
           ? "正在聆听…"
           : "告诉我你吃了什么，或现在想去哪里…";
+      }
+
+      function encodeWav(chunks, sampleRate) {
+        const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
+        const buffer = new ArrayBuffer(44 + length * 2);
+        const view = new DataView(buffer);
+        const writeString = (offset, text) => {
+          for (let i = 0; i < text.length; i += 1) {
+            view.setUint8(offset + i, text.charCodeAt(i));
+          }
+        };
+        writeString(0, "RIFF");
+        view.setUint32(4, 36 + length * 2, true);
+        writeString(8, "WAVE");
+        writeString(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeString(36, "data");
+        view.setUint32(40, length * 2, true);
+        let offset = 44;
+        for (const chunk of chunks) {
+          for (let i = 0; i < chunk.length; i += 1) {
+            const sample = Math.max(-1, Math.min(1, chunk[i]));
+            view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+            offset += 2;
+          }
+        }
+        return new Blob([view], { type: "audio/wav" });
+      }
+
+      function blobToDataUrl(blob) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("录音数据读取失败"));
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      async function startLocalRecording() {
+        if (pending || localRecording) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast(
+            "当前环境无法调用麦克风；请用文字输入或手动记一餐。",
+            4200
+          );
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              channelCount: 1,
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          });
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioContextClass({ sampleRate: 16000 });
+          if (ctx.state === "suspended") await ctx.resume();
+          const source = ctx.createMediaStreamSource(stream);
+          const processor = ctx.createScriptProcessor(4096, 1, 1);
+          const chunks = [];
+          processor.onaudioprocess = (event) => {
+            const data = event.inputBuffer.getChannelData(0);
+            chunks.push(new Float32Array(data));
+          };
+          source.connect(processor);
+          processor.connect(ctx.destination);
+          localRecording = {
+            stream,
+            ctx,
+            source,
+            processor,
+            chunks,
+            sampleRate: ctx.sampleRate || 16000,
+          };
+          const activeRecording = localRecording;
+          window.setTimeout(() => {
+            if (localRecording === activeRecording) stopLocalRecording(true);
+          }, 15000);
+          isListening = true;
+          setListeningUi(true);
+          micButton.title = "正在本地录音，点击结束并识别";
+          showToast("正在录音，说完后再点一次麦克风。", 3200);
+        } catch (error) {
+          console.warn("[本地语音] 启动失败：", error);
+          showToast("无法打开麦克风，请检查权限后重试。", 4200);
+        }
+      }
+
+      async function stopLocalRecording(shouldSend) {
+        const rec = localRecording;
+        localRecording = null;
+        isListening = false;
+        setListeningUi(false);
+        if (!rec) return;
+        try {
+          rec.processor.disconnect();
+          rec.source.disconnect();
+          rec.stream.getTracks().forEach((track) => track.stop());
+          rec.ctx.close();
+        } catch (_) {}
+        if (!shouldSend) return;
+        if (!rec.chunks.length) {
+          showToast("没有录到声音，请再试一次。", 3200);
+          return;
+        }
+        try {
+          const wav = encodeWav(rec.chunks, rec.sampleRate);
+          const dataUrl = await blobToDataUrl(wav);
+          showToast("正在本地识别语音…", 2600);
+          const response = await fetch("/api/transcribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+              user_id: currentUserId,
+              audio: dataUrl,
+            }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(
+              typeof data.detail === "string"
+                ? data.detail
+                : "本地语音识别失败"
+            );
+          }
+          const text = String(data.text || "").trim();
+          if (!text) {
+            showToast("没有识别到语音，请靠近麦克风再说一次。", 3800);
+            return;
+          }
+          inputEl.value = text;
+          resizeInput();
+          inputEl.focus();
+          showToast("语音已转成文字，可以改一下再发送。", 3600);
+        } catch (error) {
+          showToast(
+            error.message || "本地语音识别失败，请改用文字输入。",
+            4400
+          );
+        }
       }
 
       function startRecognition() {
@@ -16490,6 +16646,21 @@
             return;
           }
 
+          if (event.error === "network") {
+            autoSendOnEnd = false;
+            showToast(
+              "浏览器在线语音服务连不上，已切换本地语音，请再说一次。",
+              4600
+            );
+            try {
+              currentRecognition.abort();
+            } catch (_) {}
+            window.setTimeout(() => {
+              if (!pending && !localRecording) startLocalRecording();
+            }, 500);
+            return;
+          }
+
           showToast(
             speechErrorMessages[event.error] || "语音识别失败，请重试。",
             4600
@@ -16524,10 +16695,18 @@
 
       micButton.addEventListener("click", () => {
         if (pending) return;
+        if (localRecording) {
+          stopLocalRecording(true);
+          return;
+        }
         if (isListening) {
           stopRecognition(true);
-        } else {
+          return;
+        }
+        if (getSpeechRecognition()) {
           startRecognition();
+        } else {
+          startLocalRecording();
         }
       });
 

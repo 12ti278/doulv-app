@@ -1,11 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
 
-datas = [("static", "static")]
+datas = [("static", "static"), ("models/vosk-model-small-cn-0.22", "models/vosk-model-small-cn-0.22")]
 binaries = []
 hiddenimports = []
 
-for package in ("webview", "uvicorn", "fastapi", "openai", "pydantic", "clr_loader"):
+for package in ("webview", "uvicorn", "fastapi", "openai", "pydantic", "clr_loader", "vosk"):
     try:
         pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
         datas += pkg_datas
