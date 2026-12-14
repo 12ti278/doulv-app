@@ -253,6 +253,15 @@ PWA 需要 HTTPS；本地 `http://127.0.0.1` 也可以调试，但手机通过�
 - 拍照识图是可选的 OpenAI 兼容视觉接口，由浏览器直接请求；不配置也不影响「拍照 + 手动记」。
 - 不建议把 `agent_test.db`、`uploads/` 或 `.env` 提交到仓库。
 
+## 提交文档
+
+- 作品说明文档（Word）：`docs/豆绿_减脂搭子_作品说明文档.docx`
+- 作品说明文档（PDF）：`docs/豆绿_减脂搭子_作品说明文档.pdf`
+- AI 使用说明：`docs/豆绿_减脂搭子_AI使用说明.docx`
+- 三轮迭代记录：`docs/迭代记录.md`
+- Chen 式 ER 图：`docs/ER图_个人_Chen.png`、`docs/ER图_社群_Chen.png`
+- 界面截图：`docs/screenshots/`
+
 ## 主要页面
 
 - 搭子：聊天、3D 形象、场景、拍照记一餐、每日科普
