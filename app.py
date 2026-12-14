@@ -2639,7 +2639,8 @@ def init_db() -> None:
                 estimate_low_kcal INTEGER,
                 estimate_high_kcal INTEGER,
                 estimate_note TEXT,
-                portion_text TEXT
+                portion_text TEXT,
+                quantity_g REAL
             )
             """
         )
@@ -2663,6 +2664,7 @@ def init_db() -> None:
             "estimate_high_kcal": "INTEGER",
             "estimate_note": "TEXT",
             "portion_text": "TEXT",
+            "quantity_g": "REAL",
         }
         for column, definition in new_columns.items():
             if column not in existing_columns:
@@ -3652,8 +3654,8 @@ def handle_record_meal(
                      logged_at, protein_level, sodium_level, veg_level,
                      protein_g, carb_g, fat_g, estimate_source,
                      estimate_confidence, estimate_low_kcal, estimate_high_kcal,
-                     estimate_note, portion_text)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     estimate_note, portion_text, quantity_g)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -3674,6 +3676,7 @@ def handle_record_meal(
                     nutrition.get("estimate_high_kcal"),
                     nutrition.get("estimate_note"),
                     portion_text,
+                    nutrition.get("portion_grams"),
                 ),
             )
             meal_id = cursor.lastrowid
@@ -6172,6 +6175,7 @@ class MealUpdateRequest(BaseModel):
     protein_g: float = 0
     carb_g: float = 0
     fat_g: float = 0
+    quantity_g: float | None = None
 
 
 class DiaryUpdateRequest(BaseModel):
@@ -6747,6 +6751,7 @@ def _meal_row(row: sqlite3.Row, user_id: str) -> dict:
         "estimate_high_kcal": row["estimate_high_kcal"],
         "estimate_note": row["estimate_note"],
         "portion_text": row["portion_text"],
+        "quantity_g": round(float(row["quantity_g"]), 1) if row["quantity_g"] is not None else None,
     }
 
 
@@ -6767,7 +6772,7 @@ def list_meals(user_id: str = "default", day: str = "") -> dict:
                        protein_g, carb_g, fat_g, logged_at, photo_id,
                        estimate_source, estimate_confidence,
                        estimate_low_kcal, estimate_high_kcal, estimate_note,
-                       portion_text
+                       portion_text, quantity_g
                 FROM meal_logs
                 WHERE user_id = ? AND substr(logged_at, 1, 10) = ?
                 ORDER BY logged_at, id
@@ -6798,19 +6803,43 @@ def update_meal(meal_id: int, request: MealUpdateRequest) -> dict:
     for value in (request.protein_g, request.carb_g, request.fat_g):
         if value is not None and (not math.isfinite(float(value)) or float(value) < 0):
             raise HTTPException(status_code=400, detail="营养素不能为负数")
+    quantity_g = request.quantity_g
+    if quantity_g is not None:
+        try:
+            quantity_g = float(quantity_g)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="克数必须是数字")
+        if not 1 <= quantity_g <= 3000:
+            raise HTTPException(status_code=400, detail="克数需在 1-3000g 之间")
+        quantity_g = round(quantity_g, 1)
     try:
         with closing(connect_db()) as conn, conn:
             row = conn.execute(
-                "SELECT id FROM meal_logs WHERE id = ? AND user_id = ?",
+                """
+                SELECT id, quantity_g, estimate_low_kcal, estimate_high_kcal, portion_text
+                FROM meal_logs WHERE id = ? AND user_id = ?
+                """,
                 (meal_id, user_id),
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="这条饮食记录不存在")
+            estimate_low = row["estimate_low_kcal"]
+            estimate_high = row["estimate_high_kcal"]
+            portion_text = row["portion_text"] if "portion_text" in row.keys() else None
+            if quantity_g is not None and row["quantity_g"]:
+                ratio = quantity_g / float(row["quantity_g"])
+                if estimate_low is not None:
+                    estimate_low = int(round(float(estimate_low) * ratio))
+                if estimate_high is not None:
+                    estimate_high = int(round(float(estimate_high) * ratio))
+                portion_text = f"{quantity_g:g}g"
             conn.execute(
                 """
                 UPDATE meal_logs
                 SET food_name = ?, amount_yuan = ?, meal_type = ?,
-                    kcal_estimate = ?, protein_g = ?, carb_g = ?, fat_g = ?
+                    kcal_estimate = ?, protein_g = ?, carb_g = ?, fat_g = ?,
+                    quantity_g = ?, estimate_low_kcal = ?, estimate_high_kcal = ?,
+                    portion_text = ?
                 WHERE id = ? AND user_id = ?
                 """,
                 (
@@ -6821,6 +6850,10 @@ def update_meal(meal_id: int, request: MealUpdateRequest) -> dict:
                     round(float(request.protein_g or 0), 1),
                     round(float(request.carb_g or 0), 1),
                     round(float(request.fat_g or 0), 1),
+                    quantity_g,
+                    estimate_low,
+                    estimate_high,
+                    portion_text,
                     meal_id,
                     user_id,
                 ),
@@ -6828,7 +6861,9 @@ def update_meal(meal_id: int, request: MealUpdateRequest) -> dict:
             row = conn.execute(
                 """
                 SELECT id, food_name, amount_yuan, meal_type, kcal_estimate,
-                       protein_g, carb_g, fat_g, logged_at, photo_id
+                       protein_g, carb_g, fat_g, logged_at, photo_id,
+                       estimate_source, estimate_confidence, estimate_low_kcal,
+                       estimate_high_kcal, estimate_note, portion_text, quantity_g
                 FROM meal_logs WHERE id = ? AND user_id = ?
                 """,
                 (meal_id, user_id),
@@ -8468,8 +8503,8 @@ def manual_meal(request: ManualMealRequest) -> dict:
                      logged_at, protein_level, sodium_level, veg_level,
                      protein_g, carb_g, fat_g, photo_id, estimate_source,
                      estimate_confidence, estimate_low_kcal, estimate_high_kcal,
-                     estimate_note, portion_text)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     estimate_note, portion_text, quantity_g)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     user_id,
@@ -8491,6 +8526,7 @@ def manual_meal(request: ManualMealRequest) -> dict:
                     estimate_high,
                     estimate_note,
                     (request.portion_text or "").strip()[:60] or None,
+                    round(float(quantity), 1),
                 ),
             )
             meal_id = cursor.lastrowid

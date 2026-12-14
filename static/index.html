@@ -5241,6 +5241,11 @@
       gap: 9px;
     }
 
+    .record-edit-card .edit-recalc {
+      width: 100%;
+      margin: -2px 0 8px;
+    }
+
     .record-edit-row .form-row {
       margin-bottom: 9px;
     }
@@ -13397,7 +13402,8 @@
           if (item.estimate_source === "ai" && item.estimate_low_kcal) {
             estimate += ` · ${item.estimate_low_kcal}–${item.estimate_high_kcal}`;
           }
-          return `${item.meal_type || "加餐"} · ${item.kcal} kcal · ${money} · ${String(
+          const grams = item.quantity_g ? ` · ${item.quantity_g}g` : "";
+          return `${item.meal_type || "加餐"} · ${item.kcal} kcal${grams} · ${money} · ${String(
             item.logged_at || ""
           ).slice(11, 16)}${estimate ? ` · ${estimate}` : ""}`;
         }
@@ -13709,6 +13715,9 @@
           title = "编辑饮食记录";
           recordEditFields.innerHTML = `
             <div class="form-row"><label for="edit-food">食物</label><input id="edit-food" type="text" maxlength="80"></div>
+            <div class="form-row"><label for="edit-grams">克数（g）</label><input id="edit-grams" type="number" min="1" max="3000" step="10" placeholder="例如 150"></div>
+            <button class="ghost-button edit-recalc" id="edit-recalc" type="button">按克数重算营养</button>
+            <p class="api-hint" id="edit-recalc-note">改克数后点一次；本地库查不到时会用 DeepSeek 估算。</p>
             <div class="record-edit-row">
               <div class="form-row"><label for="edit-amount">金额（元）</label><input id="edit-amount" type="number" min="0" step="0.5"></div>
               <div class="form-row"><label for="edit-meal-type">餐次</label>
@@ -13730,10 +13739,15 @@
               : String(item.amount_yuan);
           document.getElementById("edit-meal-type").value =
             item.meal_type || "加餐";
+          document.getElementById("edit-grams").value =
+            item.quantity_g === null || item.quantity_g === undefined
+              ? ""
+              : String(item.quantity_g);
           document.getElementById("edit-kcal").value = String(item.kcal || 0);
           document.getElementById("edit-protein").value = String(item.protein_g || 0);
           document.getElementById("edit-carb").value = String(item.carb_g || 0);
           document.getElementById("edit-fat").value = String(item.fat_g || 0);
+          document.getElementById("edit-recalc").addEventListener("click", recalcMealFromGrams);
         } else if (type === "diary") {
           title = "编辑手记";
           recordEditFields.innerHTML = `
@@ -13788,6 +13802,81 @@
         showRecordEditError("");
       }
 
+      async function recalcMealFromGrams() {
+        const food = document.getElementById("edit-food").value.trim();
+        const grams = Number(document.getElementById("edit-grams").value);
+        const button = document.getElementById("edit-recalc");
+        const note = document.getElementById("edit-recalc-note");
+        if (!food) {
+          showRecordEditError("先写食物名称。");
+          return;
+        }
+        if (!Number.isFinite(grams) || grams < 1 || grams > 3000) {
+          showRecordEditError("克数需在 1-3000g 之间。");
+          return;
+        }
+        button.disabled = true;
+        button.textContent = "重算中…";
+        showRecordEditError("");
+        note.textContent = "正在按克数查询本地食物库…";
+        try {
+          const response = await fetch(
+            `/api/food-lookup?q=${encodeURIComponent(food)}&quantity_g=${grams}`,
+            { headers: { Accept: "application/json" } }
+          );
+          const data = await response.json().catch(() => ({}));
+          if (response.ok && data.found) {
+            const total = data.total || {};
+            document.getElementById("edit-kcal").value = String(Math.round(total.kcal || 0));
+            document.getElementById("edit-protein").value = String(total.protein_g || 0);
+            document.getElementById("edit-carb").value = String(total.carb_g || 0);
+            document.getElementById("edit-fat").value = String(total.fat_g || 0);
+            const source = data.source === "openfoodfacts" ? "Open Food Facts" : "本地食物库";
+            note.textContent = `已按 ${grams}g 重算（${source}）；保存前可以再手动改。`;
+            return;
+          }
+          const apiKey = getApiKey();
+          if (!apiKey) {
+            throw new Error("本地库没查到；填 Key 后可让 DeepSeek 估算，或手动改四项数值。");
+          }
+          note.textContent = "本地库没查到，正在用 DeepSeek 估算…";
+          const estimateResponse = await fetch("/api/estimate-food", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+              user_id: currentUserId,
+              food_name: food,
+              portion_text: `${grams}g`,
+              quantity_g: grams,
+              api_key: apiKey,
+            }),
+          });
+          const estimate = await estimateResponse.json().catch(() => ({}));
+          if (!estimateResponse.ok) {
+            const detail = typeof estimate.detail === "string"
+              ? estimate.detail
+              : "AI 估算失败";
+            if (estimateResponse.status === 401 || estimateResponse.status === 402) {
+              openApiModal(detail);
+            }
+            throw new Error(detail);
+          }
+          const total = estimate.total || {};
+          document.getElementById("edit-kcal").value = String(Math.round(total.kcal || 0));
+          document.getElementById("edit-protein").value = String(total.protein_g || 0);
+          document.getElementById("edit-carb").value = String(total.carb_g || 0);
+          document.getElementById("edit-fat").value = String(total.fat_g || 0);
+          const confidence = estimate.confidence === "high" ? "高" : estimate.confidence === "low" ? "低" : "中";
+          note.textContent = `已按 ${grams}g 用 DeepSeek 估算（置信度${confidence}，${estimate.low_kcal || "?"}–${estimate.high_kcal || "?"} kcal）；这是估算值。`;
+        } catch (error) {
+          showRecordEditError(error.message || "重算失败，可以手动改四项数值。");
+          note.textContent = "没查到；可以直接改下面的热量/蛋白/碳水/脂肪。";
+        } finally {
+          button.disabled = false;
+          button.textContent = "按克数重算营养";
+        }
+      }
+
       async function saveRecordEdit() {
         if (!recordEditState || !recordEditSave) return;
         const { type, id } = recordEditState;
@@ -13814,6 +13903,10 @@
               protein_g: Number(document.getElementById("edit-protein").value) || 0,
               carb_g: Number(document.getElementById("edit-carb").value) || 0,
               fat_g: Number(document.getElementById("edit-fat").value) || 0,
+              quantity_g:
+                document.getElementById("edit-grams").value === ""
+                  ? null
+                  : Number(document.getElementById("edit-grams").value),
             };
           } else if (type === "diary") {
             const content = document.getElementById("edit-content").value.trim();
