@@ -19,6 +19,7 @@ import os
 import time
 import wave
 import re
+import shutil
 import socket
 import sqlite3
 import sys
@@ -74,6 +75,7 @@ VOSK_MODEL_DIR = Path(
         str(BUNDLE_DIR / "models" / "vosk-model-small-cn-0.22"),
     )
 ).expanduser().resolve()
+VOSK_MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-cn-0.22.zip"
 UPLOAD_DIR = Path(
     os.environ.get("DOULV_UPLOAD_DIR", str(DATA_DIR / "uploads"))
 ).expanduser().resolve()
@@ -5798,6 +5800,17 @@ def get_vosk_model():
             raise RuntimeError("本地语音组件未安装（vosk）") from exc
         if not VOSK_MODEL_DIR.exists():
             zip_path = BUNDLE_DIR / "models" / "vosk-model-small-cn-0.22.zip"
+            if not zip_path.exists():
+                # 源码首次运行时按需下载（桌面安装包已内置，不会走这里）。
+                print("  [语音] 首次使用，正在下载本地语音模型…")
+                try:
+                    zip_path.parent.mkdir(parents=True, exist_ok=True)
+                    with urllib.request.urlopen(VOSK_MODEL_URL, timeout=180) as resp, open(zip_path, "wb") as out:
+                        shutil.copyfileobj(resp, out)
+                except Exception as exc:  # noqa: BLE001
+                    raise RuntimeError(
+                        "本地语音模型未找到，下载也失败了；请手动运行 scripts/download_vosk_model.py"
+                    ) from exc
             if zip_path.exists():
                 import zipfile
 
@@ -5805,7 +5818,7 @@ def get_vosk_model():
                     zf.extractall(zip_path.parent)
             if not VOSK_MODEL_DIR.exists():
                 raise RuntimeError(
-                    "本地语音模型未找到，请确认 models/vosk-model-small-cn-0.22 存在"
+                    "本地语音模型未找到，请运行 scripts/download_vosk_model.py"
                 )
         SetLogLevel(-1)
         _vosk_model = Model(str(VOSK_MODEL_DIR))
